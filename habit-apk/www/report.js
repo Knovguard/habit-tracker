@@ -135,7 +135,7 @@ const ReportSheet = (() => {
 
     /* ---- grid ---- */
     r += 2;
-    const gridTitle = kind === "year" ? "MONTH-BY-MONTH CONSISTENCY" : "DAILY CHECK-INS";
+    const gridTitle = kind === "year" ? "MONTH-BY-MONTH CONSISTENCY" : "DAILY BATTLES WON";
     put(ws, r, 1, lastCol, gridTitle, { bold: true, size: 12, align: "left", indent: 1, fill: PALE, border: false });
     r++; ws.getRow(r).height = kind === "week" ? 32 : 22;
     put(ws, r, 1, 1, "Habit", { bold: true, color: WHITE, fill: NAVY });

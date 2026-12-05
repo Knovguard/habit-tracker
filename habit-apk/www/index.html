@@ -27,9 +27,11 @@
     </div>
   </header>
 
+  <section id="scores" class="scores" aria-label="Your grades" hidden></section>
+
   <div id="ghost-banner" class="ghostbanner" hidden>
     <span class="gh" aria-hidden="true">👻</span>
-    <div class="gt"><b>Yesterday</b><span id="ghost-date"></span><small>Check-ins you change here are saved to yesterday.</small></div>
+    <div class="gt"><b>Yesterday</b><span id="ghost-date"></span><small>Changes you make here are saved to yesterday.</small></div>
     <button id="ghost-back" type="button">Back to today</button>
   </div>
 
@@ -63,6 +65,13 @@
 <!-- ============ PROGRESS SCREEN ============ -->
 <main id="screen-output" class="screen">
   <h1 class="title">Progress</h1>
+  <div class="searchbox">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+    <input id="search" type="search" placeholder="Search habits, even ended ones" autocomplete="off" aria-label="Search habits">
+    <button id="search-clear" type="button" aria-label="Clear search" hidden>×</button>
+  </div>
+  <div id="search-results" class="results" hidden></div>
+  <div id="out-main">
   <div class="seg" id="out-tabs">
     <button data-tab="weeks" class="on">Week</button>
     <button data-tab="months">Month</button>
@@ -102,6 +111,17 @@
     <input id="f-insert" type="file" hidden>
     <div class="hint">Eject before you uninstall or reinstall the app, and keep the file somewhere safe (Files or Drive). After reinstalling, Insert it to carry on where you stopped.</div>
   </section>
+  </div>
+</main>
+
+<!-- ============ HABIT LIFE SCREEN ============ -->
+<main id="screen-life" class="screen">
+  <div class="dhead">
+    <button id="l-back" aria-label="Back">‹</button>
+    <div class="dtitle"><span id="l-badge" class="badge"></span><div><b id="l-name"></b><span id="l-sub"></span></div></div>
+    <span></span>
+  </div>
+  <div id="l-body"></div>
 </main>
 
 <!-- ============ BOTTOM NAV ============ -->
@@ -188,6 +208,8 @@
 <script src="report-export.js"></script>
 <script src="notify.js"></script>
 <script src="app.js"></script>
+<script src="scores.js"></script>
+<script src="life.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>

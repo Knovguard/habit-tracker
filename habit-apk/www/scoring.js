@@ -142,8 +142,101 @@ const Scoring = (() => {
     return out;
   }
 
+  /** One habit on one day, for its own heat map. Daily habits: done / target. Weekly and monthly habits:
+   *  a day counts when they are checked and is left blank otherwise. score is null when nothing applies. */
+  function habitHeat(h, log, key) {
+    if (h.created && h.created > key) return { due: 0, done: 0, score: null, count: 0 };
+    if (h.deadline && h.deadline < key) return { due: 0, done: 0, score: null, count: 0 };
+    const c = (log[key] || {})[h.id] || 0;
+    if (h.freq === "day") { const d = Math.min(c, h.target); return { due: h.target, done: d, score: d / h.target, count: c }; }
+    return c > 0 ? { due: c, done: c, score: 1, count: c } : { due: 0, done: 0, score: null, count: 0 };
+  }
+
+  /* ---------------- projection for the current week / month / year ---------------- */
+  // How many days of "perfect" the projection starts with, per kind. It is S on day one and is pulled
+  // toward what you actually do as finished days come in. Weekly and monthly habits get twice the cushion.
+  const PRIOR_DAYS = { week: 2, month: 5, year: 21 };
+
+  /** Projected overall score for the period [start,end] that contains `now`, if the rest of it goes at the pace so far. */
+  function projectPeriod(habits, log, kind, start, end, now) {
+    const yesterday = addDays(now, -1);
+    const pcts = [];
+    for (const h of habits) {
+      if (kind === "week" && h.freq === "month") continue;
+      const full = activeRange(h, start, end, end);                 // the whole period (within the habit's life)
+      if (!full) continue;
+      const T = expected(h, full[0], full[1]);
+      if (T <= 0) continue;
+      const past = activeRange(h, start, end, yesterday);           // finished days only
+      const E = past ? expected(h, past[0], past[1]) : 0;
+      const D = past ? done(h, log, past[0], past[1]) : 0;
+      const P = PRIOR_DAYS[kind] * (h.freq === "day" ? 1 : 2) * (T / diffDays(full[0], full[1]));
+      const rate = (D + P) / (E + P);                               // 1 (perfect) when nothing has happened yet
+      pcts.push(Math.min(100, ((D + rate * (T - E)) / T) * 100));
+    }
+    if (!pcts.length) return null;
+    const avg = pcts.reduce((a, b) => a + b, 0) / pcts.length;
+    return { pct: avg, grade: gradeFor(avg) };
+  }
+
+  /* ---------------- a habit's whole life (for search results) ---------------- */
+  /** Overall consistency from the day it started to its end date (or yesterday). null if it has no finished day yet. */
+  function lifeReport(h, log, now) {
+    const yesterday = addDays(now, -1);
+    const start = h.created ? parse(h.created) : yesterday;
+    const r = activeRange(h, start, h.deadline ? parse(h.deadline) : yesterday, yesterday);
+    if (!r) return null;
+    const exp = expected(h, r[0], r[1]), dn = done(h, log, r[0], r[1]);
+    const pct = exp > 0 ? Math.min(100, (dn / exp) * 100) : 100;
+    return { s: r[0], e: r[1], expected: exp, done: dn, pct, grade: gradeFor(pct), days: diffDays(r[0], r[1]) };
+  }
+
+  /** Consistency over time, in day / week / month buckets chosen to suit how long the habit ran. */
+  function lifeSeries(h, log, s, e) {
+    const span = diffDays(s, e);
+    const unit = h.freq === "month" ? "month" : (h.freq === "day" && span <= 21) ? "day" : span <= 200 ? "week" : "month";
+    const buckets = [];
+    let cumDone = 0, cumExp = 0, d = new Date(s);
+    while (d <= e) {
+      let be = unit === "day" ? d : unit === "week" ? addDays(weekStart(d), 6) : monthRange(d)[1];
+      if (be > e) be = e;
+      const exp = expected(h, d, be), dn = done(h, log, d, be);
+      cumDone += dn; cumExp += exp;
+      buckets.push({ s: new Date(d), e: new Date(be), expected: exp, done: dn,
+        pct: exp > 0 ? Math.min(100, (dn / exp) * 100) : null, cum: cumExp > 0 ? Math.min(100, (cumDone / cumExp) * 100) : null });
+      d = addDays(be, 1);
+    }
+    return { unit, buckets };
+  }
+
+  /** Extra numbers about a habit's life. `now` caps habits that are still running. */
+  function lifeStats(h, log, now) {
+    const start = h.created ? parse(h.created) : now;
+    let last = h.deadline ? parse(h.deadline) : now;
+    if (last > now) last = now;
+    let battles = 0, activeDays = 0, perfectDays = 0, lastKey = null;
+    const weeks = {};
+    for (const [key, rec] of Object.entries(log)) {
+      const c = rec[h.id] || 0;
+      if (c <= 0) continue;
+      battles += c; activeDays++;
+      if (!lastKey || key > lastKey) lastKey = key;
+      const wk = ymd(weekStart(parse(key)));
+      weeks[wk] = (weeks[wk] || 0) + c;
+      if (h.freq === "day" && c >= h.target) perfectDays++;
+    }
+    const days = Math.max(1, diffDays(start, last));
+    return {
+      battles, activeDays, perfectDays, lastKey,
+      bestWeek: Math.max(0, ...Object.values(weeks)),
+      perWeek: battles / Math.max(1, days / 7),
+      streak: streak(h, log, last < start ? start : last),
+    };
+  }
+
   const api = { GRADES, pad, ymd, parse, addDays, daysInMonth, isLeap, dayOfYear, diffDays, weekStart, weekRange,
-    monthRange, yearRange, isoWeek, gradeFor, activeRange, expected, done, buildReport, listPeriods, streak, dayHeat };
+    monthRange, yearRange, isoWeek, gradeFor, activeRange, expected, done, buildReport, listPeriods, streak, dayHeat,
+    habitHeat, projectPeriod, lifeReport, lifeSeries, lifeStats };
   if (typeof module !== "undefined") module.exports = api;
   return api;
 })();

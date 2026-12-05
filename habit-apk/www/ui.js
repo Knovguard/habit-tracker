@@ -185,7 +185,7 @@ $("f-save").onclick = () => {
 };
 $("f-delete").onclick = () => {
   if (!editing) return;
-  if (!confirm(`Delete "${editing.name}"? Its past check-ins will be removed too.`)) return;
+  if (!confirm(`Delete "${editing.name}"? Its history will be removed too.`)) return;
   const id = editing.id;
   state.habits = state.habits.filter((h) => h.id !== id);
   for (const k of Object.keys(state.log)) {
@@ -212,6 +212,12 @@ function periodLabel(kind, s) {
   const w = S.isoWeek(s);
   return `Week ${w.week}, ${w.year}`;
 }
+/** idx = how many periods back from the current one (0 = the current one). */
+function relativePeriod(kind, idx) {
+  if (idx === 0) return "current";
+  if (idx === 1) return "last " + kind;
+  return `${idx} ${kind}s ago`;
+}
 function periodSub(kind, s, e) {
   const o = { day: "numeric", month: "short" };
   if (kind === "year") return "Jan 1 to Dec 31";
@@ -224,7 +230,7 @@ function pendingNote(e, now) {
   return S.ymd(e) >= nowKey ? `<div class="pending"><span>🌙</span> Today isn't counted until the day is over. It joins your score tomorrow.</div>` : "";
 }
 
-/** Bar chart. Week/month: check-ins per day. Year: consistency per month. */
+/** Bar chart. Week/month: battles won per day. Year: consistency per month. */
 function timeChart(kind, s, e, today, habits) {
   const bars = [];
   let title;
@@ -237,7 +243,7 @@ function timeChart(kind, s, e, today, habits) {
       bars.push({ label: MON3[m][0], v: ov ? ov.pct : 0, color: ov ? GCOL[ov.grade] : "#39424f", txt: ov ? String(Math.round(ov.pct)) : "" });
     }
   } else {
-    title = "Check-ins per day";
+    title = "Battles won per day";
     for (let d = new Date(s); d <= e; d = S.addDays(d, 1)) {
       const dd = new Date(d), day = state.log[S.ymd(dd)] || {};
       const v = habits.reduce((a, h) => a + (day[h.id] || 0), 0);
@@ -284,7 +290,7 @@ function makePager(cfg) {
     const rep = S.buildReport(cfg.habits(), state.log, kind, s, e, today);
 
     document.querySelectorAll(`#${cfg.tabs} button`).forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
-    el(cfg.name).textContent = periodLabel(kind, s) + (idx === 0 ? "  (current)" : "");
+    el(cfg.name).textContent = periodLabel(kind, s) + "  (" + relativePeriod(kind, idx) + ")";
     el(cfg.range).textContent = periodSub(kind, s, e);
     el(cfg.prev).disabled = idx >= list.length - 1;
     el(cfg.next).disabled = idx <= 0;
@@ -368,10 +374,7 @@ function selHabit() { return progressHabitId ? state.habits.find((h) => h.id ===
 function heatFor(key) {
   const h = selHabit();
   if (!h) return S.dayHeat(state.habits, state.log, key);
-  if (h.created && h.created > key) return { due: 0, done: 0, score: null };
-  const c = (state.log[key] || {})[h.id] || 0;
-  if (h.freq === "day") { const done = Math.min(c, h.target); return { due: h.target, done, score: done / h.target, count: c }; }
-  return c > 0 ? { due: c, done: c, score: 1, count: c } : { due: 0, done: 0, score: null, count: 0 };
+  return S.habitHeat(h, state.log, key);
 }
 function describeDay(key) {
   const d = S.parse(key);
@@ -381,7 +384,7 @@ function describeDay(key) {
   if (key === nowKey) return `${label}: today, counted once the day is over`;
   const h = heatFor(key);
   const sel = selHabit();
-  if (sel && sel.freq !== "day") return h.score == null ? `${label}: no check-in` : `${label}: done ${h.count}×`;
+  if (sel && sel.freq !== "day") return h.score == null ? `${label}: nothing logged` : `${label}: done ${h.count}×`;
   if (h.score == null) return `${label}: no goals tracked`;
   if (sel) return `${label}: ${h.done} of ${h.due} (${Math.round(h.score * 100)}%)`;
   return `${label}: ${h.done} of ${h.due} goals (${Math.round(h.score * 100)}%)`;
@@ -437,7 +440,7 @@ function heatmapHtml(kind, s, e, today) {
   }
   let line;
   if (one && one.freq !== "day") {
-    line = tracked ? `${tracked} day${tracked === 1 ? "" : "s"} done  ·  ${total} check-in${total === 1 ? "" : "s"}` : "No check-ins in this period yet.";
+    line = tracked ? `${tracked} day${tracked === 1 ? "" : "s"} done  ·  ${total} ${total === 1 ? "battle" : "battles"} won` : "No battles won in this period yet.";
   } else {
     line = tracked
       ? `${tracked} day${tracked === 1 ? "" : "s"} tracked  ·  ${perfect} perfect  ·  average ${Math.round((sum / tracked) * 100)}%`
@@ -496,7 +499,7 @@ const progress = makePager({
       if (progressView === "heat") return bar + sum + wait + heatmapHtml(kind, s, e, today);
       const stats = `<div class="stats"><div><b>${st.cur}</b><span>${st.unit}${st.cur === 1 ? "" : "s"} streak</span></div>
         <div><b>${st.best}</b><span>best (${st.unit}s)</span></div>
-        <div><b>${Object.values(state.log).reduce((a, d) => a + (d[one.id] || 0), 0)}</b><span>check-ins</span></div></div>`;
+        <div><b>${Object.values(state.log).reduce((a, d) => a + (d[one.id] || 0), 0)}</b><span>battles won</span></div></div>`;
       return bar + sum + wait + stats + timeChart(kind, s, e, today, [one]);
     }
     const ov = rep.overall, nScored = rep.rows.filter((r) => !r.skipped).length;
@@ -555,7 +558,7 @@ const detail = makePager({
     const stats = `<div class="stats">
       <div><b>${st.cur}</b><span>${st.unit}${st.cur === 1 ? "" : "s"} streak</span></div>
       <div><b>${st.best}</b><span>best (${st.unit}s)</span></div>
-      <div><b>${total}</b><span>check-ins</span></div></div>`;
+      <div><b>${total}</b><span>battles won</span></div></div>`;
     return sum + pendingNote(e, now) + stats + timeChart(kind, s, e, today, [h]);
   },
 });
@@ -679,7 +682,7 @@ async function insertFile(file) {
   try {
     const b = parseBackup(await file.text());
     const when = b.exportedAt ? ` saved on ${b.exportedAt}` : "";
-    if (!confirm(`Restore ${b.habits.length} habit${b.habits.length === 1 ? "" : "s"} and ${b.checkins} check-ins from this backup${when}?\n\nThis replaces what is in the app right now.`)) return;
+    if (!confirm(`Restore ${b.habits.length} habit${b.habits.length === 1 ? "" : "s"} and ${b.checkins} battles won from this backup${when}?\n\nThis replaces what is in the app right now.`)) return;
     state.habits = b.habits;
     state.archive = b.archive;
     state.log = b.log;
@@ -713,8 +716,9 @@ function showScreen(name) {
   $("screen-today").classList.toggle("active", name === "today");
   $("screen-detail").classList.toggle("active", name === "detail");
   $("screen-output").classList.toggle("active", name === "output");
+  $("screen-life").classList.toggle("active", name === "life");
   $("nav-today").classList.toggle("on", name === "today" || name === "detail");
-  $("nav-output").classList.toggle("on", name === "output");
+  $("nav-output").classList.toggle("on", name === "output" || name === "life");
   if (name !== "today" && ghost) { ghost = false; render(); }     // leaving Today always returns to the real today
   if (name === "output") renderOutput();
   window.scrollTo(0, 0);

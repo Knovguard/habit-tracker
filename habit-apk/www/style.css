@@ -379,3 +379,51 @@ body.ghost::after { content: ""; position: fixed; inset: 0; pointer-events: none
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ===== update 13: score tiles ===== */
+.scores { display: grid; gap: 10px; margin: 0 0 18px; }
+.srow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tile { position: relative; overflow: hidden; border-radius: 22px; border: 1px solid var(--line); padding: 12px 14px 12px;
+  display: grid; grid-template-columns: 1fr; align-content: space-between; text-align: left;
+  background: radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--g) 22%, transparent), transparent 62%), linear-gradient(165deg, var(--card2), var(--card)); }
+.tile .tl { font-size: 12.5px; font-weight: 650; color: var(--dim); letter-spacing: .01em; }
+.tile .tg { font-family: var(--serif); font-weight: 700; line-height: .9; color: var(--g); text-shadow: 0 0 26px color-mix(in srgb, var(--g) 45%, transparent); }
+.tile .tp { font-size: 12.5px; font-weight: 600; color: var(--text); opacity: .85; }
+.tile .tn { position: absolute; top: 10px; right: 12px; font-size: 10.5px; font-weight: 650; color: var(--moon); opacity: .8; padding: 2px 8px; border-radius: 99px; border: 1px solid rgba(239, 230, 198, .35); }
+.tile.proj { border: 1.5px dashed color-mix(in srgb, var(--g) 55%, var(--line)); }
+.tile.last { border-color: var(--line); }
+.srow.xl .tile { min-height: 158px; } .srow.xl .tg { font-size: 84px; margin: 6px 0 8px; } .srow.xl .tl { font-size: 14px; }
+.srow.md .tile { min-height: 112px; padding: 10px 14px; } .srow.md .tg { font-size: 52px; margin: 4px 0 6px; }
+.srow.sm .tile { min-height: 84px; padding: 8px 12px; border-radius: 18px; } .srow.sm .tg { font-size: 34px; margin: 2px 0 4px; }
+.srow.sm .tn, .srow.md .tn { top: 8px; font-size: 10px; }
+.ghost .scores { display: none; }
+
+/* ===== update 13: search + life page ===== */
+.searchbox { display: flex; align-items: center; gap: 10px; background: var(--bg2); border: 1px solid var(--line); border-radius: 16px; padding: 0 12px; margin: 0 0 14px; color: var(--dim); }
+.searchbox svg { width: 20px; height: 20px; flex: none; }
+.searchbox input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--text); font: inherit; font-size: 15.5px; padding: 13px 0; }
+.searchbox input::-webkit-search-cancel-button { display: none; }
+.searchbox:focus-within { border-color: var(--moon); }
+.searchbox button { width: 28px; height: 28px; padding: 0; border-radius: 50%; font-size: 18px; line-height: 1; background: var(--line); color: var(--text); }
+.results { display: grid; gap: 8px; margin-bottom: 18px; }
+.rrow { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); color: var(--text); }
+.rrow .badge { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 2.5px solid var(--c); display: grid; place-items: center; font-size: 22px; background: var(--bg); }
+.rrow .rt { flex: 1; min-width: 0; display: grid; }
+.rrow .rt b { font-size: 15.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rrow .rt small { font-size: 12px; color: var(--dim); }
+.rrow .rg { flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-family: var(--serif); font-weight: 700; font-size: 22px; color: var(--g); background: color-mix(in srgb, var(--g) 14%, transparent); }
+#screen-life .dtitle .badge { border: 2.5px solid var(--c, #4ee38f); }
+.lifecard { display: flex; align-items: center; gap: 16px; padding: 16px; margin-bottom: 12px; border-radius: 22px; border: 1px solid var(--line);
+  background: radial-gradient(120% 100% at 0% 0%, color-mix(in srgb, var(--g, #fff) 18%, transparent), transparent 60%), linear-gradient(165deg, var(--card2), var(--card)); }
+.lifecard .lgrade { font-family: var(--serif); font-weight: 700; font-size: 76px; line-height: .9; color: var(--g); text-shadow: 0 0 26px color-mix(in srgb, var(--g) 45%, transparent); min-width: 58px; text-align: center; }
+.lifecard .lt { display: grid; gap: 2px; }
+.lifecard .lt b { font-size: 18px; }
+.lifecard .lt span { font-size: 12.5px; color: var(--dim); }
+#l-body .stats { grid-template-columns: repeat(3, 1fr); margin-bottom: 12px; }
+#l-body .stats b { font-size: 20px; }
+.lifeblock { padding: 14px; margin-bottom: 12px; }
+.lifeblock h4 { margin: 0 0 8px; }
+.legendrow { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--dim); margin-top: 6px; }
+.legendrow i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+.legendrow i.dash { margin-left: 10px; background: repeating-linear-gradient(90deg, var(--moon) 0 4px, transparent 4px 7px); }
+.card { border: 1px solid var(--line); border-radius: 22px; background: linear-gradient(165deg, var(--card2), var(--card)); }
