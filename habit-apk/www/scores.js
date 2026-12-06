@@ -1,37 +1,26 @@
-/* Today screen: six grade tiles. Left = the last finished week / month / year, right = projection for the current one.
+/* Per-habit grade tiles, shown inside each habit card on Today.
+   Left = the last finished week / month / year, right = projection for the current one.
    Only finished days count, so today never lowers a score before the day is over. */
 const SCORE_ROWS = [
-  { kind: "week",  size: "xl", range: (d) => S.weekRange(d),  name: "Week",  lastName: "Last week" },
-  { kind: "month", size: "md", range: (d) => S.monthRange(d), name: "Month", lastName: "Last month" },
-  { kind: "year",  size: "sm", range: (d) => S.yearRange(d),  name: "Year",  lastName: "Last year" },
+  { kind: "week",  size: "xl", range: (d) => S.weekRange(d),  lastName: "Last week" },
+  { kind: "month", size: "md", range: (d) => S.monthRange(d), lastName: "Last month" },
+  { kind: "year",  size: "sm", range: (d) => S.yearRange(d),  lastName: "Last year" },
 ];
 
-function scoreTile(cls, label, grade, pct, note) {
-  const col = grade ? GCOL[grade] : "#55608f";
-  return `<div class="tile ${cls}" style="--g:${col}">
-    <div class="tl">${label}</div>
-    <div class="tg">${grade || "–"}</div>
-    <div class="tp">${pct == null ? "no data yet" : Math.round(pct) + "%"}</div>
-    ${note ? `<div class="tn">${note}</div>` : ""}
-  </div>`;
-}
+const gl = (g, t) => `<b style="color:${g ? GCOL[g] : "#55608f"}" title="${t}">${g || "–"}</b>`;
 
-function renderScores() {
-  const box = $("scores");
-  if (!box) return;
-  const now = new Date(), yesterday = S.addDays(now, -1);
-  if (!state.habits.length) { box.hidden = true; return; }
-  box.hidden = false;
-  let html = "";
-  for (const row of SCORE_ROWS) {
+/** The little tab hanging off the habit card: week, month, year, each as last › projected. */
+function habitScoresHtml(h, now) {
+  const yesterday = S.addDays(now, -1);
+  return SCORE_ROWS.map((row) => {
     const [s, e] = row.range(now);
     const prev = row.range(S.addDays(s, -1));
-    const rep = S.buildReport(state.habits, state.log, row.kind, prev[0], prev[1], yesterday).overall;
-    const proj = S.projectPeriod(state.habits, state.log, row.kind, s, e, now);
-    html += `<div class="srow ${row.size}">`
-      + scoreTile("last", row.lastName, rep ? rep.grade : null, rep ? rep.pct : null, "")
-      + scoreTile("proj", "This " + row.kind, proj ? proj.grade : null, proj ? proj.pct : null, "on pace")
+    const rep = S.buildReport([h], state.log, row.kind, prev[0], prev[1], yesterday).overall;
+    const proj = S.projectPeriod([h], state.log, row.kind, s, e, now);
+    return `<div>${row.kind[0].toUpperCase()} `
+      + gl(rep && rep.grade, row.lastName + (rep ? ": " + Math.round(rep.pct) + "%" : ": no data"))
+      + `<u>›</u>`
+      + gl(proj && proj.grade, "This " + row.kind + " (projected)" + (proj ? ": " + Math.round(proj.pct) + "%" : ""))
       + `</div>`;
-  }
-  box.innerHTML = html;
+  }).join("");
 }

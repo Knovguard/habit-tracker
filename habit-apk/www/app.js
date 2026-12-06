@@ -176,6 +176,10 @@ function renderHabits(today) {
       checks.appendChild(c);
     }
     row.appendChild(checks);
+    const sc = document.createElement("div");
+    sc.className = "hscores";
+    sc.innerHTML = habitScoresHtml(h, new Date());
+    row.appendChild(sc);
     list.appendChild(row);
   }
 }
@@ -276,7 +280,6 @@ function render() {
   renderYearMap(now, ghost ? S.ymd(today) : null);
   renderHabits(today);
   renderGhost(now, today);
-  if (typeof renderScores === "function") renderScores();
   if (typeof renderOutput === "function") renderOutput();
   if (typeof renderDetail === "function") renderDetail();
 }

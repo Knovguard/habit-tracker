@@ -380,23 +380,18 @@ body.ghost::after { content: ""; position: fixed; inset: 0; pointer-events: none
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-/* ===== update 13: score tiles ===== */
-.scores { display: grid; gap: 10px; margin: 0 0 18px; }
-.srow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.tile { position: relative; overflow: hidden; border-radius: 22px; border: 1px solid var(--line); padding: 12px 14px 12px;
-  display: grid; grid-template-columns: 1fr; align-content: space-between; text-align: left;
-  background: radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--g) 22%, transparent), transparent 62%), linear-gradient(165deg, var(--card2), var(--card)); }
-.tile .tl { font-size: 12.5px; font-weight: 650; color: var(--dim); letter-spacing: .01em; }
-.tile .tg { font-family: var(--serif); font-weight: 700; line-height: .9; color: var(--g); text-shadow: 0 0 26px color-mix(in srgb, var(--g) 45%, transparent); }
-.tile .tp { font-size: 12.5px; font-weight: 600; color: var(--text); opacity: .85; }
-.tile .tn { position: absolute; top: 10px; right: 12px; font-size: 10.5px; font-weight: 650; color: var(--moon); opacity: .8; padding: 2px 8px; border-radius: 99px; border: 1px solid rgba(239, 230, 198, .35); }
-.tile.proj { border: 1.5px dashed color-mix(in srgb, var(--g) 55%, var(--line)); }
-.tile.last { border-color: var(--line); }
-.srow.xl .tile { min-height: 158px; } .srow.xl .tg { font-size: 84px; margin: 6px 0 8px; } .srow.xl .tl { font-size: 14px; }
-.srow.md .tile { min-height: 112px; padding: 10px 14px; } .srow.md .tg { font-size: 52px; margin: 4px 0 6px; }
-.srow.sm .tile { min-height: 84px; padding: 8px 12px; border-radius: 18px; } .srow.sm .tg { font-size: 34px; margin: 2px 0 4px; }
-.srow.sm .tn, .srow.md .tn { top: 8px; font-size: 10px; }
-.ghost .scores { display: none; }
+/* ===== update 13: score tab hanging off each habit card ===== */
+.habits { gap: 26px; margin-bottom: 24px; }
+.habit { overflow: visible; }
+.hscores { position: absolute; left: 50%; transform: translateX(-50%); bottom: -15px; display: flex; white-space: nowrap;
+  border: 1px solid var(--line); border-top: 0; border-radius: 0 0 16px 16px; background: #10163d; padding: 0 6px 3px;
+  font-size: 10px; font-weight: 700; color: var(--dim); height: 26px; align-items: flex-end; z-index: 1; }
+.hscores div { display: flex; align-items: baseline; gap: 3px; padding: 0 9px; border-left: 1px solid var(--line); line-height: 1; }
+.hscores div:first-child { border-left: 0; }
+.hscores b { font-family: var(--serif); font-size: 14px; }
+.hscores u { text-decoration: none; opacity: .55; }
+.habit.limited, .habit.lastday { overflow: visible; }
+.ghost .hscores { display: none; }
 
 /* ===== update 13: search + life page ===== */
 .searchbox { display: flex; align-items: center; gap: 10px; background: var(--bg2); border: 1px solid var(--line); border-radius: 16px; padding: 0 12px; margin: 0 0 14px; color: var(--dim); }
