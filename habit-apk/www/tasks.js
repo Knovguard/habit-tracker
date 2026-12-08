@@ -158,8 +158,12 @@ function drawCal() {
   let html = "<i></i>".repeat(lead);
   for (let d = 1; d <= n; d++) {
     const key = S.ymd(new Date(y, m, d));
-    const kinds = [...new Set(eventsOn(key).map((e) => e.kind))].slice(0, 4);
-    html += `<button type="button" class="cd${key === todayKey ? " td" : ""}${key === calSel ? " sel" : ""}" data-k="${key}">${d}<span class="dots">${kinds.map((k) => `<u class="${DOT[k]}"></u>`).join("")}</span></button>`;
+    const evs = eventsOn(key);
+    const top = evs.filter((e) => e.kind !== "task").slice(0, 4);          // one small dot per habit
+    const tks = evs.filter((e) => e.kind === "task");
+    html += `<button type="button" class="cd${key === todayKey ? " td" : ""}${key === calSel ? " sel" : ""}" data-k="${key}">`
+      + `<span class="ctop">${top.map((e) => `<b class="${DOT[e.kind]}"></b>`).join("")}</span>${d}`
+      + `<span class="cbot">${tks.slice(0, 3).map((e) => `<i${e.done ? ' class="dn"' : ""}></i>`).join("")}${tks.length > 3 ? "<em>+</em>" : ""}</span></button>`;
   }
   $("cal-grid").innerHTML = html;
   const sd = S.parse(calSel), evs = eventsOn(calSel);

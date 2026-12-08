@@ -480,13 +480,19 @@ body.ghost::after { content: ""; position: fixed; inset: 0; pointer-events: none
 .caldow, .calgrid { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; }
 .caldow { font-size: 11px; color: var(--dim); font-weight: 700; margin-bottom: 4px; }
 .calgrid { gap: 2px 0; }
-.cd { height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: none; color: var(--text); font-size: 14.5px; font-weight: 600; border-radius: 13px; padding: 0; }
+.cd { height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 4px 0 4px; background: none; color: var(--text); font-size: 14.5px; font-weight: 600; border-radius: 13px; padding: 0; }
 .cd.td { outline: 2px solid var(--red); outline-offset: -2px; }
 .cd.sel { background: var(--moon); color: var(--ink); }
-.cd .dots { display: flex; gap: 2px; height: 5px; }
-.cd .dots u, .callegend i { width: 5px; height: 5px; border-radius: 50%; display: inline-block; text-decoration: none; }
-.dt { background: #a99cff; } .dy { background: #ffc94a; } .dr { background: #ff6370; } .de { background: #efe6c6; }
-.cd.sel .dots u { box-shadow: 0 0 0 1px rgba(16, 20, 49, .5); }
+.cd .ctop, .cd .cbot { display: flex; gap: 3px; align-items: center; justify-content: center; height: 9px; }
+.cd .ctop { gap: 2px; }
+.cd .ctop b { width: 4px; height: 4px; border-radius: 50%; display: block; }
+.cd .cbot i { width: 7px; height: 7px; transform: rotate(45deg); border-radius: 1.5px; background: linear-gradient(135deg, #ff9ad5, #a99cff); display: block; }
+.cd .cbot i.dn { background: #4b5586; }
+.cd .cbot em { font: 700 8px var(--sans); color: var(--dim); font-style: normal; }
+.cd.sel .cbot em { color: var(--ink); }
+.callegend i { width: 5px; height: 5px; border-radius: 50%; display: inline-block; }
+.callegend i.dt { width: 7px; height: 7px; border-radius: 1.5px; transform: rotate(45deg); background: linear-gradient(135deg, #ff9ad5, #a99cff); }
+.dy { background: #ffc94a; } .dr { background: #ff6370; } .de { background: #efe6c6; }
 .callegend { display: flex; align-items: center; gap: 5px; justify-content: center; font-size: 11px; color: var(--dim); margin: 8px 0 2px; }
 .callegend i { margin-left: 8px; }
 .callegend i:first-child { margin-left: 0; }
@@ -494,7 +500,7 @@ body.ghost::after { content: ""; position: fixed; inset: 0; pointer-events: none
 .calagenda .agh { font: 700 12px var(--sans); color: var(--dim); letter-spacing: .04em; }
 .calagenda .ev { display: flex; align-items: center; gap: 10px; background: none; padding: 0; text-align: left; color: var(--text); }
 .calagenda .ev .bar { width: 4px; height: 34px; border-radius: 3px; flex: none; }
-.calagenda .ev.dt .bar { background: #a99cff; } .calagenda .ev.dy .bar { background: #ffc94a; } .calagenda .ev.dr .bar { background: #ff6370; } .calagenda .ev.de .bar { background: #efe6c6; }
+.calagenda .ev.dt .bar { background: linear-gradient(#ff9ad5, #a99cff); } .calagenda .ev.dy .bar { background: #ffc94a; } .calagenda .ev.dr .bar { background: #ff6370; } .calagenda .ev.de .bar { background: #efe6c6; }
 .calagenda .ev b { display: block; font-size: 14.5px; font-weight: 650; }
 .calagenda .ev small { font-size: 11.5px; color: var(--dim); }
 .calagenda .none { font-size: 13px; color: var(--dim); }
