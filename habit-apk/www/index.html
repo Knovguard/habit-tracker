@@ -14,7 +14,7 @@
 <!-- ============ TODAY SCREEN ============ -->
 <main id="screen-today" class="screen active">
   <header class="top">
-    <div class="mapwrap">
+    <div class="mapwrap" id="mapwrap" role="button" tabindex="0" aria-label="Open calendar">
       <div id="yearmap" aria-label="Map of the year"></div>
       <div class="legend"><i class="lg sq"></i>weekday <i class="lg ci"></i>weekend <i class="lg rd"></i>today</div>
     </div>
@@ -34,6 +34,8 @@
   </div>
 
   <section id="habit-list" class="habits"></section>
+  <div id="task-head" class="divide" hidden>TASKS</div>
+  <section id="task-list" class="tasks"></section>
   <div class="listhint">Tap a habit for its graphs. Press and hold to reorder.</div>
   <div id="empty-hint" class="empty" hidden>No habits yet. Tap <b>+</b> to add your first one.</div>
 </main>
@@ -197,6 +199,56 @@
   </div>
 </div>
 
+<div id="addmenu" class="addmenu" hidden>
+  <button id="am-task" type="button"><span>✓</span>New task</button>
+  <button id="am-habit" type="button"><span>↻</span>New habit</button>
+</div>
+
+<!-- ============ TASK SHEET ============ -->
+<div id="tsheet" class="sheet tsheet" hidden>
+  <div class="sheet-card">
+    <h2 id="t-title">New task</h2>
+    <label>Task
+      <input id="t-name" type="text" maxlength="40" placeholder="e.g. Submit the form" autocomplete="off">
+    </label>
+    <div class="field">Icon</div>
+    <div id="t-icons" class="icons"></div>
+    <label>Day
+      <input id="t-date" type="date">
+    </label>
+    <div class="field" style="margin-top:12px">Repeat</div>
+    <div class="seg" id="t-repeat">
+      <button data-r="none" class="on">Never</button>
+      <button data-r="day">Daily</button>
+      <button data-r="week">Weekly</button>
+      <button data-r="month">Monthly</button>
+    </div>
+    <div id="t-hint" class="hint"></div>
+    <div class="row">
+      <button id="t-delete" class="danger" hidden>Delete</button>
+      <span class="grow"></span>
+      <button id="t-cancel" class="ghost">Cancel</button>
+      <button id="t-save">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ CALENDAR ============ -->
+<div id="cal" class="cal" hidden>
+  <div id="cal-panel" class="calpanel" role="dialog" aria-label="Calendar">
+    <div class="calhead">
+      <b id="cal-title"></b>
+      <button id="cal-today" type="button">Today</button>
+      <button id="cal-prev" type="button" aria-label="Previous month">‹</button>
+      <button id="cal-next" type="button" aria-label="Next month">›</button>
+    </div>
+    <div class="caldow"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+    <div id="cal-grid" class="calgrid"></div>
+    <div class="callegend"><i class="dt"></i>Task <i class="dy"></i>Weekly <i class="dr"></i>Monthly <i class="de"></i>Last day</div>
+    <div id="cal-agenda" class="calagenda"></div>
+  </div>
+</div>
+
 <div id="toast" class="toast" hidden></div>
 
 <script src="exceljs.min.js"></script>
@@ -208,6 +260,7 @@
 <script src="app.js"></script>
 <script src="scores.js"></script>
 <script src="life.js"></script>
+<script src="tasks.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>

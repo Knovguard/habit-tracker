@@ -14,7 +14,7 @@ const state = load();
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && Array.isArray(s.habits)) return { habits: s.habits, log: s.log || {}, archive: Array.isArray(s.archive) ? s.archive : [] };
+    if (s && Array.isArray(s.habits)) return { habits: s.habits, log: s.log || {}, archive: Array.isArray(s.archive) ? s.archive : [], tasks: Array.isArray(s.tasks) ? s.tasks : [] };
   } catch (e) {}
   const t = S.ymd(new Date());
   return {
@@ -25,6 +25,7 @@ function load() {
       { id: uid(), name: "Big stretching", icon: "🧘", freq: "month", target: 2, created: t },
     ],
     log: {},
+    tasks: [],
     archive: [],        // habits whose end date has passed: hidden from the app, still included in Excel reports
   };
 }
@@ -142,6 +143,13 @@ function renderDate(today) {
 }
 
 /* ---------- habit list ---------- */
+/** A weekly / monthly habit whose reminder falls on this day. */
+function dueToday(h, day) {
+  if (h.freq === "day" || !h.notify || !h.notify.on) return false;
+  return (h.notify.items || []).some((x) => x.wd === day.getDay() &&
+    (h.freq === "week" || Notify.nthWeekday(day.getFullYear(), day.getMonth(), x.wd, x.nth).getDate() === day.getDate()));
+}
+
 function renderHabits(today) {
   const list = $("habit-list");
   list.innerHTML = "";
@@ -151,7 +159,9 @@ function renderHabits(today) {
     const count = countIn(h, s, e > today ? today : e);    // "as of" the day being shown
     const row = document.createElement("div");
     const left = h.deadline ? daysLeft(h, new Date()) : null;
-    row.className = "habit" + (h.deadline ? " limited" : "") + (left !== null && left <= 0 ? " lastday" : "");
+    const due = !ghost && dueToday(h, today) && count < h.target;
+    row.className = "habit" + (h.deadline ? " limited" : "") + (left !== null && left <= 0 ? " lastday" : "") + (due ? " due" : "");
+    if (due) { const seal = document.createElement("span"); seal.className = "dueseal"; seal.textContent = "DUE TODAY"; row.appendChild(seal); }
     row.style.setProperty("--c", f.color);
 
     const main = document.createElement("button");
@@ -186,10 +196,10 @@ function renderHabits(today) {
 
 /* ---------- long press + drag to reorder ---------- */
 let suppressClick = false;
-function startPress(ev, row, index) {
+function startPress(ev, row, index, opts = {}) {
   if (ev.button > 0) return;
-  const list = $("habit-list");
-  const rows = [...list.children].filter((el) => el.classList.contains("habit"));
+  const list = $(opts.listId || "habit-list");
+  const rows = [...list.children].filter((el) => el.classList.contains(opts.cls || "habit"));
   if (rows.length < 2) return;                       // nothing to reorder
   const x0 = ev.clientX, y0 = ev.clientY;
   let active = false, timer = null, rects = [], step = 0, target = index;
@@ -237,9 +247,8 @@ function startPress(ev, row, index) {
     list.classList.remove("dragging");
     rows.forEach((r) => (r.style.transform = ""));
     if (commit && target !== index) {
-      const [moved] = state.habits.splice(index, 1);
-      state.habits.splice(target, 0, moved);
-      save();
+      if (opts.move) opts.move(index, target);
+      else { const [moved] = state.habits.splice(index, 1); state.habits.splice(target, 0, moved); save(); }
     }
     render();
   };
@@ -280,6 +289,7 @@ function render() {
   renderYearMap(now, ghost ? S.ymd(today) : null);
   renderHabits(today);
   renderGhost(now, today);
+  if (typeof renderTasks === "function") renderTasks(today);
   if (typeof renderOutput === "function") renderOutput();
   if (typeof renderDetail === "function") renderDetail();
 }

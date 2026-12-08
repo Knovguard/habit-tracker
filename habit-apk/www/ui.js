@@ -163,7 +163,10 @@ document.querySelectorAll("#f-end-chips button").forEach((b) => {
 
 $("f-cancel").onclick = closeEditor;
 $("sheet").addEventListener("click", (e) => { if (e.target.id === "sheet") closeEditor(); });
-$("fab").onclick = () => { showScreen("today"); openEditor(null); };
+$("fab").onclick = () => { $("addmenu").hidden = !$("addmenu").hidden; };
+$("am-habit").onclick = () => { $("addmenu").hidden = true; showScreen("today"); openEditor(null); };
+$("am-task").onclick = () => { $("addmenu").hidden = true; showScreen("today"); openTask(null); };
+document.addEventListener("click", (ev) => { if (!ev.target.closest("#fab, #addmenu")) $("addmenu").hidden = true; });
 
 $("f-save").onclick = () => {
   const name = $("f-name").value.trim();
@@ -610,7 +613,7 @@ const BACKUP_APP = "habit-tracker";
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function backupJson() {
-  return JSON.stringify({ app: BACKUP_APP, version: 2, exportedAt: new Date().toISOString(), habits: state.habits, archive: state.archive || [], log: state.log }, null, 1);
+  return JSON.stringify({ app: BACKUP_APP, version: 3, exportedAt: new Date().toISOString(), habits: state.habits, archive: state.archive || [], tasks: state.tasks || [], log: state.log }, null, 1);
 }
 function textToBase64(text) {
   const bytes = new TextEncoder().encode(text);
@@ -675,16 +678,18 @@ function parseBackup(text) {
     }
     if (Object.keys(out).length) log[day] = out;
   }
-  return { habits, archive, log, checkins, exportedAt: typeof d.exportedAt === "string" ? d.exportedAt.slice(0, 10) : null };
+  const tasks = cleanTasks(d.tasks);
+  return { habits, archive, tasks, log, checkins, exportedAt: typeof d.exportedAt === "string" ? d.exportedAt.slice(0, 10) : null };
 }
 
 async function insertFile(file) {
   try {
     const b = parseBackup(await file.text());
     const when = b.exportedAt ? ` saved on ${b.exportedAt}` : "";
-    if (!confirm(`Restore ${b.habits.length} habit${b.habits.length === 1 ? "" : "s"} and ${b.checkins} battles won from this backup${when}?\n\nThis replaces what is in the app right now.`)) return;
+    if (!confirm(`Restore ${b.habits.length} habit${b.habits.length === 1 ? "" : "s"} and ${b.checkins} battles won${b.tasks.length ? ` and ${b.tasks.length} task${b.tasks.length === 1 ? "" : "s"}` : ""} from this backup${when}?\n\nThis replaces what is in the app right now.`)) return;
     state.habits = b.habits;
     state.archive = b.archive;
+    state.tasks = b.tasks;
     state.log = b.log;
     save();
     detailHabit = null;
