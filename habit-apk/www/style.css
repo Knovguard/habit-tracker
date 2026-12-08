@@ -506,3 +506,7 @@ body.ghost::after { content: ""; position: fixed; inset: 0; pointer-events: none
 .calagenda .none { font-size: 13px; color: var(--dim); }
 .addday { background: none; color: var(--moon); font-size: 13.5px; font-weight: 700; padding: 8px 0 2px; text-align: left; }
 .mapwrap { cursor: pointer; }
+
+.calnote { margin: 8px 0 0; padding: 8px 12px; border-radius: 12px; font-size: 12px; line-height: 1.4; color: var(--dim); background: rgba(255, 201, 74, .08); border: 1px solid rgba(255, 201, 74, .25); }
+.calnote b { color: var(--text); }
+.calnote[hidden] { display: none; }

@@ -159,13 +159,17 @@ function drawCal() {
   for (let d = 1; d <= n; d++) {
     const key = S.ymd(new Date(y, m, d));
     const evs = eventsOn(key);
-    const top = evs.filter((e) => e.kind !== "task").slice(0, 4);          // one small dot per habit
+    const top = evs.filter((e, i) => e.kind !== "task" && evs.findIndex((x) => x.kind === e.kind && x.name === e.name) === i).slice(0, 4);          // one small dot per habit
     const tks = evs.filter((e) => e.kind === "task");
     html += `<button type="button" class="cd${key === todayKey ? " td" : ""}${key === calSel ? " sel" : ""}" data-k="${key}">`
       + `<span class="ctop">${top.map((e) => `<b class="${DOT[e.kind]}"></b>`).join("")}</span>${d}`
       + `<span class="cbot">${tks.slice(0, 3).map((e) => `<i${e.done ? ' class="dn"' : ""}></i>`).join("")}${tks.length > 3 ? "<em>+</em>" : ""}</span></button>`;
   }
   $("cal-grid").innerHTML = html;
+  // weekly / monthly habits without reminder days have no day to show on: say so instead of leaving them out silently
+  const lost = state.habits.filter((h) => h.freq !== "day" && !(h.notify && h.notify.on && Notify.cleanItems(h.notify.items, h.freq).length));
+  $("cal-note").hidden = !lost.length;
+  $("cal-note").innerHTML = lost.length ? `Not on the calendar: <b>${lost.map((h) => esc(h.name)).join(", ")}</b>. ${lost.length === 1 ? "It has" : "They have"} no reminder days. Open ${lost.length === 1 ? "it" : "them"}, tap Edit and switch on Reminders to see ${lost.length === 1 ? "it" : "them"} here.` : "";
   const sd = S.parse(calSel), evs = eventsOn(calSel);
   let ag = `<div class="agh">${WDN[sd.getDay()].toUpperCase()} ${sd.getDate()} ${MON3[sd.getMonth()].toUpperCase()}</div>`;
   ag += evs.length ? evs.map((e, i) => `<button type="button" class="ev ${DOT[e.kind]}" data-i="${i}"><span class="bar"></span><span class="et"><b>${esc(e.icon)} ${esc(e.name)}</b><small>${e.done ? "Done · " : ""}${esc(e.sub)}</small></span></button>`).join("")
