@@ -1,21 +1,23 @@
 /* Tasks (one-off or repeating things to do, shown on Today under the habits) + the calendar overlay.
    state.tasks = [{ id, name, icon, date: "YYYY-MM-DD", repeat: "none"|"day"|"week"|"month", doneOn: { "YYYY-MM-DD": true } }] */
 const TASK_ICONS = ["📄","📞","✉️","🛒","💳","🧾","🔧","📅","🎓","🚗","🏥","🎁","📦","🧺","🖨️","💡","🏦","🧪","📝","🔑","✈️"];
-const TASK_REPEATS = ["none", "day", "week", "month"];
-const REPEAT_TEXT = { day: "every day", week: "every week", month: "every month" };
+const TASK_REPEATS = ["none", "day", "week", "month", "year"];
+const REPEAT_TEXT = { day: "every day", week: "every week", month: "every month", year: "every year" };
 const D_RE = /^\d{4}-\d{2}-\d{2}$/;
 const WDN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MNAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
-const isOnce = (t) => !t.repeat || t.repeat === "none";
+const isOnce = (t) => (!t.repeat || t.repeat === "none") && !(t.dates && t.dates.length);
 const tasksOf = () => (state.tasks = state.tasks || []);
 
 /** Does this task fall on the day `key` (YYYY-MM-DD)? */
 function taskOccurs(t, key) {
+  if (t.dates && t.dates.length) return t.dates.includes(key);      // a task with a hand-picked list of days
   if (key < t.date) return false;
   if (!t.repeat || t.repeat === "none") return key === t.date;
   if (t.repeat === "day") return true;
   const a = S.parse(t.date), b = S.parse(key);
   if (t.repeat === "week") return Math.round((b - a) / 864e5) % 7 === 0;
+  if (t.repeat === "year") return b.getMonth() === a.getMonth() && b.getDate() === Math.min(a.getDate(), S.daysInMonth(b.getFullYear(), b.getMonth()));
   return b.getDate() === Math.min(a.getDate(), S.daysInMonth(b.getFullYear(), b.getMonth()));
 }
 
@@ -28,12 +30,14 @@ function cleanTasks(list) {
       id: t.id, name: t.name.trim().slice(0, 40),
       icon: typeof t.icon === "string" && t.icon ? t.icon : TASK_ICONS[0],
       date: t.date, repeat: TASK_REPEATS.includes(t.repeat) ? t.repeat : "none",
+      ...(Array.isArray(t.dates) && t.dates.filter((k) => D_RE.test(k)).length ? { dates: [...new Set(t.dates.filter((k) => D_RE.test(k)))].sort().slice(0, 400), repeat: "none" } : {}),
       doneOn: Object.fromEntries(Object.keys(t.doneOn && typeof t.doneOn === "object" ? t.doneOn : {}).filter((k) => D_RE.test(k)).map((k) => [k, true])),
     }));
 }
 
 function whenText(t, key, overdue) {
   if (overdue) return `<span class="tag late">Overdue</span> · ${S.parse(t.date).getDate()} ${MON3[S.parse(t.date).getMonth()]}`;
+  if (t.dates && t.dates.length) return (key === S.ymd(new Date()) ? '<span class="tag">Today</span>' : `${DOW3[(S.parse(key).getDay() + 6) % 7]} ${S.parse(key).getDate()} ${MON3[S.parse(key).getMonth()]}`) + ` · ${t.dates.length} days`;
   const rep = !isOnce(t) ? ` · ${REPEAT_TEXT[t.repeat]}` : "";
   const todayKey = S.ymd(new Date()), tomorrow = S.ymd(S.addDays(new Date(), 1));
   const word = key === todayKey ? "Today" : key === tomorrow ? "Tomorrow" : key === S.ymd(S.addDays(new Date(), -1)) ? "Yesterday" : "";
@@ -79,7 +83,7 @@ function renderTasks(day) {
 
 /* ---------- task editor ---------- */
 let editingTask = null;
-const tform = { icon: TASK_ICONS[0], repeat: "none" };
+const tform = { icon: TASK_ICONS[0], repeat: "none", mode: "one", dates: [] };
 function buildTaskIcons() {
   const box = $("t-icons");
   box.innerHTML = "";
@@ -90,12 +94,31 @@ function buildTaskIcons() {
     box.appendChild(b);
   }
 }
+const ordinal = (n) => n + ([, "st", "nd", "rd"][n % 10 > 3 || [11, 12, 13].includes(n) ? 0 : n % 10] || "th");
 function syncTaskForm() {
-  document.querySelectorAll("#t-repeat button").forEach((b) => b.classList.toggle("on", b.dataset.r === tform.repeat));
+  document.querySelectorAll("#t-mode button").forEach((b) => (b.onclick = () => { tform.mode = b.dataset.m; syncTaskForm(); }));
+$("t-adddate").onclick = () => {
+  const v = $("t-date").value;
+  if (!D_RE.test(v)) { toast("Pick a day first"); return; }
+  if (!tform.dates.includes(v)) tform.dates.push(v);
+  tform.dates.sort(); syncTaskForm();
+};
+$("t-chips").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-rm]");
+  if (b) { tform.dates = tform.dates.filter((k) => k !== b.dataset.rm); syncTaskForm(); }
+});
+document.querySelectorAll("#t-repeat button").forEach((b) => b.classList.toggle("on", b.dataset.r === tform.repeat));
+  document.querySelectorAll("#t-mode button").forEach((b) => b.classList.toggle("on", b.dataset.m === tform.mode));
+  const many = tform.mode === "many";
+  $("t-one").hidden = many; $("t-many").hidden = !many;
+  $("t-daylabel").textContent = many ? "Pick a day, then add it" : "Day";
   const d = $("t-date").value ? S.parse($("t-date").value) : null;
-  $("t-hint").textContent = !d ? "" : tform.repeat === "week" ? `Comes back every ${["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][d.getDay()]}.`
-    : tform.repeat === "month" ? `Comes back on the ${d.getDate()}${[,"st","nd","rd"][d.getDate() % 10 > 3 || [11,12,13].includes(d.getDate()) ? 0 : d.getDate() % 10] || "th"} of every month.`
+  $("t-hint").textContent = many ? (tform.dates.length ? "" : "Add as many days as you like. The task shows up on each of them.")
+    : !d ? "" : tform.repeat === "week" ? `Comes back every ${["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][d.getDay()]}.`
+    : tform.repeat === "month" ? `Comes back on the ${ordinal(d.getDate())} of every month.`
+    : tform.repeat === "year" ? `Comes back every year on ${d.getDate()} ${MNAMES[d.getMonth()]}.`
     : tform.repeat === "day" ? "Shows up on Today every day from that day on." : "";
+  $("t-chips").innerHTML = tform.dates.map((k) => { const x = S.parse(k); return `<span class="dchip">${DOW3[(x.getDay() + 6) % 7]} ${x.getDate()} ${MON3[x.getMonth()]} ${x.getFullYear()}<button type="button" data-rm="${k}" aria-label="Remove ${k}">×</button></span>`; }).join("");
 }
 function openTask(t, dateKey) {
   editingTask = t || null;
@@ -103,7 +126,9 @@ function openTask(t, dateKey) {
   $("t-name").value = t ? t.name : "";
   tform.icon = t ? t.icon : TASK_ICONS[0];
   tform.repeat = t ? t.repeat || "none" : "none";
-  $("t-date").value = t ? t.date : (dateKey || S.ymd(new Date()));
+  tform.dates = t && t.dates ? t.dates.slice().sort() : [];
+  tform.mode = tform.dates.length ? "many" : "one";
+  $("t-date").value = t && !tform.dates.length ? t.date : (dateKey || S.ymd(new Date()));
   $("t-delete").hidden = !t;
   buildTaskIcons(); syncTaskForm();
   $("tsheet").hidden = false;
@@ -117,14 +142,22 @@ $("tsheet").addEventListener("click", (e) => { if (e.target.id === "tsheet") clo
 $("t-save").onclick = () => {
   const name = $("t-name").value.trim();
   if (!name) { toast("Give your task a name"); $("t-name").focus(); return; }
-  if (!D_RE.test($("t-date").value)) { toast("Pick a day"); return; }
-  const data = { name, icon: tform.icon, date: $("t-date").value, repeat: tform.repeat };
-  if (editingTask) Object.assign(editingTask, data);
+  let data;
+  if (tform.mode === "many") {
+    const pending = D_RE.test($("t-date").value) && !tform.dates.length ? [$("t-date").value] : [];   // a day picked but not added yet still counts if the list is empty
+    const dates = [...new Set(tform.dates.concat(pending))].sort();
+    if (!dates.length) { toast("Add at least one day"); return; }
+    data = { name, icon: tform.icon, date: dates[0], dates, repeat: "none" };
+  } else {
+    if (!D_RE.test($("t-date").value)) { toast("Pick a day"); return; }
+    data = { name, icon: tform.icon, date: $("t-date").value, repeat: tform.repeat };
+  }
+  if (editingTask) { delete editingTask.dates; Object.assign(editingTask, data); }
   else tasksOf().push({ id: uid(), ...data, doneOn: {} });
   save(); closeTask(); render(); if (!$("cal").hidden) drawCal();
 };
 $("t-delete").onclick = () => {
-  if (!editingTask || !confirm(`Delete "${editingTask.name}"${editingTask.repeat !== "none" ? " and all its repeats" : ""}?`)) return;
+  if (!editingTask || !confirm(`Delete "${editingTask.name}"${!isOnce(editingTask) ? " and all its repeats" : ""}?`)) return;
   state.tasks = tasksOf().filter((t) => t !== editingTask);
   save(); closeTask(); render(); if (!$("cal").hidden) drawCal();
 };

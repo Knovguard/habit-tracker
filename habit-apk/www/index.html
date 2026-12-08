@@ -213,15 +213,27 @@
     </label>
     <div class="field">Icon</div>
     <div id="t-icons" class="icons"></div>
-    <label>Day
+    <div class="field">When</div>
+    <div class="seg" id="t-mode">
+      <button data-m="one" class="on">One day</button>
+      <button data-m="many">Several days</button>
+    </div>
+    <label><span id="t-daylabel">Day</span>
       <input id="t-date" type="date">
     </label>
-    <div class="field" style="margin-top:12px">Repeat</div>
-    <div class="seg" id="t-repeat">
-      <button data-r="none" class="on">Never</button>
-      <button data-r="day">Daily</button>
-      <button data-r="week">Weekly</button>
-      <button data-r="month">Monthly</button>
+    <div id="t-one">
+      <div class="field" style="margin-top:12px">Repeat</div>
+      <div class="seg" id="t-repeat">
+        <button data-r="none" class="on">Never</button>
+        <button data-r="day">Daily</button>
+        <button data-r="week">Weekly</button>
+        <button data-r="month">Monthly</button>
+        <button data-r="year">Yearly</button>
+      </div>
+    </div>
+    <div id="t-many" hidden>
+      <button id="t-adddate" class="wide alt" type="button">＋ Add this day to the list</button>
+      <div id="t-chips" class="dchips"></div>
     </div>
     <div id="t-hint" class="hint"></div>
     <div class="row">
