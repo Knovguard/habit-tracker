@@ -238,21 +238,36 @@ function drawWide(y, m, todayKey) {
 }
 function goToday() { const n = new Date(); calMonth = new Date(n.getFullYear(), n.getMonth(), 1); calSel = S.ymd(n); drawCal(); }
 
-/** Widen / shrink the calendar. It stays centred; its size is animated. */
-function setCalWide(on) {
-  if (on === calWide) return;
+/** Widen / shrink the calendar. It stays centred. The text fades out, only the empty card changes size
+ *  (cheap, so it stays smooth), then the new content fades in. */
+let calBusy = false;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function setCalWide(on) {
+  if (on === calWide || calBusy) return;
+  calBusy = true;
   const cal = $("cal"), panel = $("cal-panel");
-  const from = panel.offsetHeight;
   const jump = (h) => { panel.style.transition = "none"; panel.style.height = h; void panel.offsetHeight; panel.style.transition = ""; };
-  jump(from + "px");                                        // animate from a fixed number
-  calWide = on;
-  cal.classList.toggle("xl", on);
-  drawCal();
+  const from = panel.offsetHeight;
+  jump(from + "px");
+  cal.classList.add("morph");                               // content fades out
+  await wait(130);
   let to;
-  if (on) to = window.innerHeight - 12;
-  else { jump("auto"); to = panel.offsetHeight; jump(from + "px"); }
+  if (on) {
+    cal.classList.add("xl");                                // wide card, content still hidden
+    to = window.innerHeight - 12;
+  } else {
+    calWide = false;
+    cal.classList.remove("xl");
+    drawCal();                                              // compact content, still hidden
+    jump("auto"); to = panel.offsetHeight; jump(from + "px");
+  }
+  void panel.offsetHeight;
   panel.style.height = to + "px";
-  if (!on) setTimeout(() => { if (!calWide) panel.style.height = ""; }, 480);
+  await wait(480);
+  if (on) { calWide = true; drawCal(); }
+  cal.classList.remove("morph");                            // content fades in
+  if (!on) panel.style.height = "";
+  calBusy = false;
 }
 function shiftMonth(dir) {
   calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + dir, 1);
@@ -284,7 +299,7 @@ function closeCal() {
   dropNav("cal");
   if (cal.hidden || !cal.classList.contains("on")) return;
   cal.classList.remove("on");
-  setTimeout(() => { cal.hidden = true; calWide = false; cal.classList.remove("xl"); $("cal-panel").style.height = ""; }, 320);
+  setTimeout(() => { cal.hidden = true; calWide = false; cal.classList.remove("xl", "morph"); $("cal-panel").style.height = ""; }, 320);
 }
 $("mapwrap").onclick = openCal;
 $("mapwrap").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openCal(); } });

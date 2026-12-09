@@ -302,14 +302,16 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 
 
 /* ---------- Android back button / back swipe ----------
-   Every "layer" the person opens (a screen other than Today, the calendar, a sheet) is pushed on the browser
-   history, so Back closes the top layer and finally lands on Today instead of leaving the app. */
+   Every "layer" the person opens (a screen other than Today, the calendar, a sheet) goes on a stack.
+   Back closes the top layer and finally lands on Today. Inside the Android app the back gesture comes in through
+   the App plugin (it would otherwise close the app); in a browser the same stack rides on the history. */
 const navStack = [];
 let navSkip = 0;                                   // popstate events caused by our own history.go()
+let navNative = false;                             // true once the App plugin's back listener is installed
 function pushNav(id, close) {
   if (navStack.some((n) => n.id === id)) return;
   navStack.push({ id, close });
-  try { history.pushState({ nav: id }, ""); } catch (e) {}
+  if (!navNative) { try { history.pushState({ nav: id }, ""); } catch (e) {} }
 }
 /** Remove a layer (and any above it) because the app itself closed it. */
 function dropNav(id) {
@@ -317,11 +319,31 @@ function dropNav(id) {
   if (i < 0) return;
   const n = navStack.length - i;
   navStack.length = i;
+  if (navNative) return;
   navSkip++;
   try { history.go(-n); } catch (e) { navSkip--; }
 }
+/** Close the top layer. Returns false when there is nothing left to close (we are on Today). */
+function backOneLayer() {
+  const top = navStack.pop();
+  if (!top) return false;
+  top.close();
+  return true;
+}
 window.addEventListener("popstate", () => {
   if (navSkip > 0) { navSkip--; return; }
-  const top = navStack.pop();
-  if (top) top.close();
+  backOneLayer();
 });
+(function hookAndroidBack() {
+  const C = window.Capacitor;
+  if (!(C && C.isNativePlatform && C.isNativePlatform())) return;
+  const A = C.Plugins && C.Plugins.App;
+  if (!A || typeof A.addListener !== "function") return;
+  try {
+    const r = A.addListener("backButton", () => {
+      if (!backOneLayer() && typeof A.exitApp === "function") A.exitApp();
+    });
+    navNative = true;
+    if (r && r.catch) r.catch(() => { navNative = false; });
+  } catch (e) { navNative = false; }
+})();
