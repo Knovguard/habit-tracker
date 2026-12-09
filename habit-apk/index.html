@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0e24">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<title>Habit Tracker</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============ TODAY SCREEN ============ -->
+<main id="screen-today" class="screen active">
+  <header class="top">
+    <div class="mapwrap" id="mapwrap" role="button" tabindex="0" aria-label="Open calendar">
+      <div id="yearmap" aria-label="Map of the year"></div>
+      <div class="legend"><i class="lg sq"></i>weekday <i class="lg ci"></i>weekend <i class="lg rd"></i>today</div>
+    </div>
+    <div class="datebox">
+      <div id="date-weekday"></div>
+      <div id="date-day"></div>
+      <div id="date-month"></div>
+      <div id="date-doy"></div>
+      <button id="ghost-btn" class="ghostbtn" type="button" aria-pressed="false" aria-label="See yesterday" title="See yesterday">👻</button>
+    </div>
+  </header>
+
+  <div id="ghost-banner" class="ghostbanner" hidden>
+    <span class="gh" aria-hidden="true">👻</span>
+    <div class="gt"><b>Yesterday</b><span id="ghost-date"></span><small>Changes you make here are saved to yesterday.</small></div>
+    <button id="ghost-back" type="button">Back to today</button>
+  </div>
+
+  <section id="habit-list" class="habits"></section>
+  <div id="task-head" class="divide" hidden>TASKS</div>
+  <section id="task-list" class="tasks"></section>
+  <div class="listhint">Tap a habit for its graphs. Press and hold to reorder.</div>
+  <div id="empty-hint" class="empty" hidden>No habits yet. Tap <b>+</b> to add your first one.</div>
+</main>
+
+<!-- ============ HABIT DETAIL SCREEN ============ -->
+<main id="screen-detail" class="screen">
+  <div class="dhead">
+    <button id="d-back" aria-label="Back">‹</button>
+    <div class="dtitle"><span id="d-badge" class="badge"></span><div><b id="d-name"></b><span id="d-sub"></span></div></div>
+    <button id="d-edit" class="edit">Edit</button>
+  </div>
+  <div id="d-rem" class="remcard"></div>
+  <div class="seg" id="d-tabs">
+    <button data-tab="weeks" class="on">Week</button>
+    <button data-tab="months">Month</button>
+    <button data-tab="years">Year</button>
+  </div>
+  <div class="pager">
+    <button id="d-prev" aria-label="Previous period">‹</button>
+    <div class="pg-title"><b id="d-pname"></b><span id="d-prange"></span></div>
+    <button id="d-next" aria-label="Next period">›</button>
+  </div>
+  <div id="d-pane" class="pane"><div id="d-slide" class="slide"></div></div>
+  <div class="swipe-hint">Swipe left or right to move between periods</div>
+</main>
+
+<!-- ============ PROGRESS SCREEN ============ -->
+<main id="screen-output" class="screen">
+  <h1 class="title">Progress</h1>
+  <div class="searchbox">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+    <input id="search" type="search" placeholder="Search habits, even ended ones" autocomplete="off" aria-label="Search habits">
+    <button id="search-clear" type="button" aria-label="Clear search" hidden>×</button>
+  </div>
+  <div id="search-results" class="results" hidden></div>
+  <div id="out-main">
+  <div class="seg" id="out-tabs">
+    <button data-tab="weeks" class="on">Week</button>
+    <button data-tab="months">Month</button>
+    <button data-tab="years">Year</button>
+  </div>
+
+  <div class="pager">
+    <button id="pg-prev" aria-label="Previous period">‹</button>
+    <div class="pg-title"><b id="pg-name"></b><span id="pg-range"></span></div>
+    <button id="pg-next" aria-label="Next period">›</button>
+  </div>
+
+  <div class="seg view" id="view-tabs">
+    <button data-view="graphs" class="on">Graphs</button>
+    <button data-view="heat">Heat map</button>
+  </div>
+
+  <div id="chart-pane" class="pane"><div id="chart-slide" class="slide"></div></div>
+  <div class="swipe-hint">Swipe left or right to move between periods</div>
+
+  <section class="export">
+    <h3>Output</h3>
+    <button id="btn-export-one" class="wide"></button>
+    <button id="btn-export-all" class="wide alt">Export everything (one Excel workbook)</button>
+  </section>
+
+  <section class="data">
+    <h3>Backup</h3>
+    <button id="btn-eject" class="eject">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 3.5 14h17z"/><rect x="3.5" y="17" width="17" height="3.5" rx="1"/></svg>
+      <span><b>EJECT</b><small>Save all your data to a file</small></span>
+    </button>
+    <button id="btn-insert" class="insert">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="7.5" y="9" width="9" height="13" rx="2"/><path d="M9.5 9V2.5h5V9"/><path d="M11 5.5h.01M13 5.5h.01"/></svg>
+      <span><b>Insert backup</b><small>Restore from an eject file</small></span>
+    </button>
+    <input id="f-insert" type="file" hidden>
+    <div class="hint">Eject before you uninstall or reinstall the app, and keep the file somewhere safe (Files or Drive). After reinstalling, Insert it to carry on where you stopped.</div>
+  </section>
+  </div>
+</main>
+
+<!-- ============ HABIT LIFE SCREEN ============ -->
+<main id="screen-life" class="screen">
+  <div class="dhead">
+    <button id="l-back" aria-label="Back">‹</button>
+    <div class="dtitle"><span id="l-badge" class="badge"></span><div><b id="l-name"></b><span id="l-sub"></span></div></div>
+    <span></span>
+  </div>
+  <div id="l-body"></div>
+</main>
+
+<!-- ============ BOTTOM NAV ============ -->
+<nav class="nav">
+  <button id="nav-today" class="on">Today</button>
+  <button id="fab" class="fab" aria-label="Add habit">+</button>
+  <button id="nav-output">Progress</button>
+</nav>
+
+<!-- ============ ADD / EDIT SHEET ============ -->
+<div id="sheet" class="sheet" hidden>
+  <div class="sheet-card">
+    <h2 id="sheet-title">New habit</h2>
+
+    <label>Name
+      <input id="f-name" type="text" maxlength="30" placeholder="e.g. Stretching" autocomplete="off">
+    </label>
+
+    <div class="field">Icon</div>
+    <div id="f-icons" class="icons"></div>
+
+    <div class="field">How often?</div>
+    <div class="seg" id="f-freq">
+      <button data-freq="day" class="on">Daily</button>
+      <button data-freq="week">Weekly</button>
+      <button data-freq="month">Monthly</button>
+    </div>
+
+    <label>Times per <span id="f-period">day</span>
+      <div class="stepper">
+        <button id="f-minus" type="button">−</button>
+        <output id="f-target">1</output>
+        <button id="f-plus" type="button">+</button>
+      </div>
+    </label>
+    <div id="f-hint" class="hint"></div>
+
+    <div class="switchrow">
+      <span>Reminders</span>
+      <label class="switch"><input id="f-notify" type="checkbox"><span class="knob"></span></label>
+    </div>
+    <div id="f-notif-box" hidden>
+      <div class="field" id="n-label">Notifications per day</div>
+      <div class="stepper">
+        <button id="n-minus" type="button">−</button>
+        <output id="n-count">1</output>
+        <button id="n-plus" type="button">+</button>
+      </div>
+      <div class="field" id="n-when" style="margin-top:12px">At what time?</div>
+      <div id="f-times" class="times"></div>
+      <div class="hint" id="n-hint">Reminders are sent by the Android app, every day at these times.</div>
+    </div>
+
+    <div class="endwrap">
+      <button id="f-end-add" class="linkbtn" type="button">Add an end date</button>
+      <div id="f-end-box" hidden>
+        <div class="field">Last day</div>
+        <input id="f-end" type="date">
+        <div class="chips" id="f-end-chips">
+          <button type="button" data-days="7">1 week</button>
+          <button type="button" data-days="14">2 weeks</button>
+          <button type="button" data-days="30">1 month</button>
+        </div>
+        <div id="f-end-hint" class="hint"></div>
+        <button id="f-end-remove" class="linkbtn" type="button">Remove the end date</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <button id="f-delete" class="danger" hidden>Delete</button>
+      <span class="grow"></span>
+      <button id="f-cancel" class="ghost">Cancel</button>
+      <button id="f-save">Save</button>
+    </div>
+  </div>
+</div>
+
+<div id="addmenu" class="addmenu" hidden>
+  <button id="am-task" type="button"><span>✓</span>New task</button>
+  <button id="am-habit" type="button"><span>↻</span>New habit</button>
+</div>
+
+<!-- ============ TASK SHEET ============ -->
+<div id="tsheet" class="sheet tsheet" hidden>
+  <div class="sheet-card">
+    <h2 id="t-title">New task</h2>
+    <label>Task
+      <input id="t-name" type="text" maxlength="40" placeholder="e.g. Submit the form" autocomplete="off">
+    </label>
+    <div class="field">Icon</div>
+    <div id="t-icons" class="icons"></div>
+    <div class="field">When</div>
+    <div class="seg" id="t-mode">
+      <button data-m="one" class="on">One day</button>
+      <button data-m="many">Several days</button>
+    </div>
+    <label><span id="t-daylabel">Day</span>
+      <input id="t-date" type="date">
+    </label>
+    <div id="t-one">
+      <div class="field" style="margin-top:12px">Repeat</div>
+      <div class="seg" id="t-repeat">
+        <button data-r="none" class="on">Never</button>
+        <button data-r="day">Daily</button>
+        <button data-r="week">Weekly</button>
+        <button data-r="month">Monthly</button>
+        <button data-r="year">Yearly</button>
+      </div>
+    </div>
+    <div id="t-many" hidden>
+      <button id="t-adddate" class="wide alt" type="button">＋ Add this day to the list</button>
+      <div id="t-chips" class="dchips"></div>
+    </div>
+    <div id="t-hint" class="hint"></div>
+    <div class="row">
+      <button id="t-delete" class="danger" hidden>Delete</button>
+      <span class="grow"></span>
+      <button id="t-cancel" class="ghost">Cancel</button>
+      <button id="t-save">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ CALENDAR ============ -->
+<div id="cal" class="cal" hidden>
+  <div id="cal-panel" class="calpanel" role="dialog" aria-label="Calendar">
+    <div class="calhead">
+      <button id="cal-title" class="calbtn" type="button" aria-label="Widen or shrink the calendar"><span id="cal-month"></span><i id="cal-tag">Open</i></button>
+      <button id="cal-today" type="button">Today</button>
+      <button id="cal-prev" type="button" aria-label="Previous month">‹</button>
+      <button id="cal-next" type="button" aria-label="Next month">›</button>
+    </div>
+    <div class="caldow"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+    <div id="cal-grid" class="calgrid"></div>
+    <div class="callegend"><i class="dy"></i>Weekly <i class="dr"></i>Monthly <i class="de"></i>Last day <i class="dt"></i>Task</div>
+    <div id="cal-note" class="calnote" hidden></div>
+    <div id="cal-agenda" class="calagenda"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="exceljs.min.js"></script>
+<script src="scoring.js"></script>
+<script src="native.js"></script>
+<script src="report.js"></script>
+<script src="report-export.js"></script>
+<script src="notify.js"></script>
+<script src="app.js"></script>
+<script src="scores.js"></script>
+<script src="life.js"></script>
+<script src="tasks.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
