@@ -106,9 +106,10 @@ function openEditor(habit) {
   buildIconGrid();
   syncForm();
   $("sheet").hidden = false;
+  pushNav("hsheet", () => closeEditor());
   if (!habit) setTimeout(() => $("f-name").focus(), 50);
 }
-function closeEditor() { $("sheet").hidden = true; editing = null; }
+function closeEditor() { $("sheet").hidden = true; editing = null; dropNav("hsheet"); }
 
 document.querySelectorAll("#f-freq button").forEach((b) => {
   b.onclick = () => { form.freq = b.dataset.freq; ensureItems(); syncForm(); };
@@ -718,6 +719,10 @@ $("f-insert").onchange = (e) => {
    Navigation
    ===================================================================== */
 function showScreen(name) {
+  if (name !== "life") dropNav("life");
+  if (name === "today") dropNav("screen");
+  else pushNav("screen", () => showScreen("today"));
+  if (name === "life") pushNav("life", () => showScreen("output"));
   $("screen-today").classList.toggle("active", name === "today");
   $("screen-detail").classList.toggle("active", name === "detail");
   $("screen-output").classList.toggle("active", name === "output");

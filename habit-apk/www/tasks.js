@@ -132,9 +132,10 @@ function openTask(t, dateKey) {
   $("t-delete").hidden = !t;
   buildTaskIcons(); syncTaskForm();
   $("tsheet").hidden = false;
+  pushNav("tsheet", () => closeTask());
   if (!t) setTimeout(() => $("t-name").focus(), 50);
 }
-function closeTask() { $("tsheet").hidden = true; editingTask = null; }
+function closeTask() { $("tsheet").hidden = true; editingTask = null; dropNav("tsheet"); }
 document.querySelectorAll("#t-repeat button").forEach((b) => (b.onclick = () => { tform.repeat = b.dataset.r; syncTaskForm(); }));
 $("t-date").addEventListener("input", syncTaskForm);
 $("t-cancel").onclick = closeTask;
@@ -184,9 +185,14 @@ function eventsOn(key) {
 }
 const DOT = { task: "dt", week: "dy", month: "dr", end: "de" };
 
+let calWide = false;
 function drawCal() {
   const y = calMonth.getFullYear(), m = calMonth.getMonth(), todayKey = S.ymd(new Date());
-  $("cal-title").textContent = `${MNAMES[m]} ${y}`;
+  $("cal-month").textContent = `${MNAMES[m]} ${y}`;
+  $("cal-tag").textContent = calWide ? "Close" : "Open";
+  if (calWide) { drawWide(y, m, todayKey); return; }
+  $("cal-grid").className = "calgrid";
+  $("cal-grid").style.gridTemplateRows = "";
   const lead = (calMonth.getDay() + 6) % 7, n = S.daysInMonth(y, m);
   let html = "<i></i>".repeat(lead);
   for (let d = 1; d <= n; d++) {
@@ -207,10 +213,46 @@ function drawCal() {
   let ag = `<div class="agh">${WDN[sd.getDay()].toUpperCase()} ${sd.getDate()} ${MON3[sd.getMonth()].toUpperCase()}</div>`;
   ag += evs.length ? evs.map((e, i) => `<button type="button" class="ev ${DOT[e.kind]}" data-i="${i}"><span class="bar"></span><span class="et"><b>${esc(e.icon)} ${esc(e.name)}</b><small>${e.done ? "Done · " : ""}${esc(e.sub)}</small></span></button>`).join("")
     : `<div class="none">Nothing planned.</div>`;
-  ag += `<button type="button" class="addday" id="cal-add">＋ Add a task on this day</button>`;
+  ag += `<div class="agfoot"><button type="button" class="addday" id="cal-add">＋ Add a task on this day</button><button type="button" class="addday" id="cal-today2">Today</button></div>`;
   $("cal-agenda").innerHTML = ag;
   $("cal-agenda").querySelectorAll(".ev[data-i]").forEach((b) => (b.onclick = () => { const e = evs[+b.dataset.i]; if (e.task) openTask(e.task); }));
   $("cal-add").onclick = () => openTask(null, calSel);
+  $("cal-today2").onclick = goToday;
+}
+
+/** The big version: every day shows what it has in store, tasks first, then habits. */
+function drawWide(y, m, todayKey) {
+  const lead = (new Date(y, m, 1).getDay() + 6) % 7, n = S.daysInMonth(y, m), rows = Math.ceil((lead + n) / 7);
+  let html = "<i></i>".repeat(lead);
+  for (let d = 1; d <= n; d++) {
+    const key = S.ymd(new Date(y, m, d)), evs = eventsOn(key);
+    const chips = evs.map((e) => e.kind === "task"
+      ? `<button type="button" class="wtk${e.done ? " dn" : ""}" data-task="${esc(e.task.id)}">${esc(e.name)}</button>`
+      : `<div class="whb ${DOT[e.kind]}">${esc(e.name)}</div>`).join("");
+    html += `<div class="wd${key === todayKey ? " td" : ""}${key === calSel ? " sel" : ""}" data-k="${key}"><div class="wn">${d}${key === calSel ? `<button type="button" class="wadd" data-add="${key}" aria-label="Add a task on this day">＋</button>` : ""}</div><div class="ws">${chips}</div></div>`;
+  }
+  const g = $("cal-grid");
+  g.className = "calgrid xl";
+  g.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
+  g.innerHTML = html;
+}
+function goToday() { const n = new Date(); calMonth = new Date(n.getFullYear(), n.getMonth(), 1); calSel = S.ymd(n); drawCal(); }
+
+/** Widen / shrink the calendar. It stays centred; its size is animated. */
+function setCalWide(on) {
+  if (on === calWide) return;
+  const cal = $("cal"), panel = $("cal-panel");
+  const from = panel.offsetHeight;
+  const jump = (h) => { panel.style.transition = "none"; panel.style.height = h; void panel.offsetHeight; panel.style.transition = ""; };
+  jump(from + "px");                                        // animate from a fixed number
+  calWide = on;
+  cal.classList.toggle("xl", on);
+  drawCal();
+  let to;
+  if (on) to = window.innerHeight - 12;
+  else { jump("auto"); to = panel.offsetHeight; jump(from + "px"); }
+  panel.style.height = to + "px";
+  if (!on) setTimeout(() => { if (!calWide) panel.style.height = ""; }, 480);
 }
 function shiftMonth(dir) {
   calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + dir, 1);
@@ -219,6 +261,7 @@ function shiftMonth(dir) {
   drawCal();
 }
 function openCal() {
+  calWide = false; $("cal").classList.remove("xl"); $("cal-panel").style.height = "";
   const now = new Date();
   calMonth = new Date(now.getFullYear(), now.getMonth(), 1);
   calSel = S.ymd(now);
@@ -234,22 +277,29 @@ function openCal() {
   void panel.offsetWidth;
   panel.style.transition = ""; panel.style.transform = ""; panel.style.opacity = "";
   cal.classList.add("on");
+  pushNav("cal", () => closeCal());
 }
 function closeCal() {
   const cal = $("cal");
-  if (cal.hidden) return;
+  dropNav("cal");
+  if (cal.hidden || !cal.classList.contains("on")) return;
   cal.classList.remove("on");
-  setTimeout(() => { cal.hidden = true; }, 320);
+  setTimeout(() => { cal.hidden = true; calWide = false; cal.classList.remove("xl"); $("cal-panel").style.height = ""; }, 320);
 }
 $("mapwrap").onclick = openCal;
 $("mapwrap").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openCal(); } });
 $("cal").addEventListener("click", (e) => { if (e.target.id === "cal") closeCal(); });
 $("cal-prev").onclick = () => shiftMonth(-1);
 $("cal-next").onclick = () => shiftMonth(1);
-$("cal-today").onclick = () => { const n = new Date(); calMonth = new Date(n.getFullYear(), n.getMonth(), 1); calSel = S.ymd(n); drawCal(); };
+$("cal-today").onclick = goToday;
+$("cal-title").onclick = () => setCalWide(!calWide);
 $("cal-grid").addEventListener("click", (e) => {
+  const tk = e.target.closest("[data-task]");
+  if (tk) { const t = tasksOf().find((x) => x.id === tk.dataset.task); if (t) openTask(t); return; }
+  const add = e.target.closest("[data-add]");
+  if (add) { openTask(null, add.dataset.add); return; }
   const b = e.target.closest("[data-k]");
-  if (b) { calSel = b.dataset.k; drawCal(); }
+  if (b && b.dataset.k !== calSel) { calSel = b.dataset.k; drawCal(); }
 });
 // swipe between months
 (() => {

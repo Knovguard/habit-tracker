@@ -299,3 +299,29 @@ let lastDay = S.ymd(new Date());
 setInterval(() => { const d = S.ymd(new Date()); if (d !== lastDay) { lastDay = d; render(); } }, 30000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) render(); });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+
+/* ---------- Android back button / back swipe ----------
+   Every "layer" the person opens (a screen other than Today, the calendar, a sheet) is pushed on the browser
+   history, so Back closes the top layer and finally lands on Today instead of leaving the app. */
+const navStack = [];
+let navSkip = 0;                                   // popstate events caused by our own history.go()
+function pushNav(id, close) {
+  if (navStack.some((n) => n.id === id)) return;
+  navStack.push({ id, close });
+  try { history.pushState({ nav: id }, ""); } catch (e) {}
+}
+/** Remove a layer (and any above it) because the app itself closed it. */
+function dropNav(id) {
+  const i = navStack.findIndex((n) => n.id === id);
+  if (i < 0) return;
+  const n = navStack.length - i;
+  navStack.length = i;
+  navSkip++;
+  try { history.go(-n); } catch (e) { navSkip--; }
+}
+window.addEventListener("popstate", () => {
+  if (navSkip > 0) { navSkip--; return; }
+  const top = navStack.pop();
+  if (top) top.close();
+});
