@@ -564,3 +564,9 @@ body.ghost::after { content: ""; position: fixed; inset: 0; pointer-events: none
 .calbtn i { font-size: 10.5px; padding: 3px 7px; }
 .calhead { gap: 5px; }
 .calhead button:not(.calbtn) { width: 32px; height: 32px; }
+
+/* ===== update 30: biggest title button that still fits, tag right next to the month ===== */
+.calbtn { font-size: clamp(14px, calc(10vw - 19.5px), 24px) !important; justify-content: center !important; gap: .45em !important; padding: 6px .5em 6px .8em !important; }
+.calbtn span { flex: none; overflow: visible; text-overflow: clip; }
+.calbtn i { font-size: .66em; padding: .28em .7em; }
+.calhead button:not(.calbtn) { width: 34px; height: 34px; }

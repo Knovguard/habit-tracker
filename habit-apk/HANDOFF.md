@@ -1,0 +1,104 @@
+# Habit Tracker: handoff
+
+**Installed version: build 30** (build number = the update zip number = the GitHub release `build-N`)
+Owner: Cousous (medical student, personal use only, Android phone ~411 px wide, dark UI).
+
+> To any LLM reading this: this file is the full picture of the app as it is installed on the owner's phone.
+> Read it, then ask what they want to change. Do not assume anything not written here.
+> When you deliver an update, ALSO deliver an updated copy of this file (bump the build number, add a row to the changelog, fix any table that changed). The owner uploads it with the rest.
+
+## 1. How the owner works with you
+
+| Topic | Rule |
+|---|---|
+| Format of answers | Prefer tables over prose. Only turn a table into text if asked. |
+| Design choices | When a look is not obvious, render 3 to 6 mockups as PNG and let the owner pick by letter or number BEFORE building. Owner has rejected "horrible" first guesses several times. |
+| Style words | "subtle and classy", "stylish", small details (tags, dots) should not protrude outside their capsule. Gold/moon cream on deep navy. |
+| Testing | Test in a browser with Playwright at 360 and 411 px wide, then send a preview PNG. The real phone is only tested by the owner. |
+| Delivery | A zip named `habit-tracker-updateN.zip` where N = new build number. Contents: `www/`, `capacitor.config.json`, `package.json`, `package-lock.json`, `HANDOFF.md`. Tell the owner which of those changed if only some did. |
+| Owner's install routine | Upload zip contents through the GitHub web UI into repo `habit-tracker`, folder `habit-apk` > wait for the green check in Actions > download `HabitTracker.apk` from the newest release > install over the old app (same signing key, data kept). |
+| Naming | Owner counts builds by the zip number. Next build after this one is **31**. |
+
+## 2. Tech stack
+
+| Part | Detail |
+|---|---|
+| App | Plain HTML, CSS and JavaScript in `www/`. No framework, no bundler. |
+| Wrapper | Capacitor 8 (`@capacitor/android`, `core`, `cli`, `filesystem`, `local-notifications`, `share`, `app`). |
+| Build | GitHub Actions workflow (`.github/workflows/build.yml`, copy in `build-workflow-copy.txt`). Runs `npm ci` (so `package-lock.json` MUST match `package.json`), `cap add android`, `scripts/patch-android.sh`, icon generation, `cap sync`, `gradlew assembleDebug`, then publishes release `build-<run number>` with `HabitTracker.apk` and `HANDOFF.md`. |
+| Signing | Fixed `debug.keystore` in the repo, so new versions install over old ones. |
+| Storage | `localStorage["habit-tracker.v1"]`. No server, no account. Uninstalling erases data unless the owner used Eject. |
+| Service worker | `sw.js` is empty on purpose. |
+| Fonts | Fraunces (serif, titles and numbers), Figtree (sans, UI). Bundled in `www/fonts`. |
+| Colors | bg `#0a0e24`, card `#151c45`, line `#28326a`, text `#f1ecdd`, dim `#8e98c4`, moon `#efe6c6`, ink `#101431`, green `#4ee38f`, yellow `#ffc94a`, red `#ff6370`. Tasks use pink to violet (`#ff9ad5` to `#a99cff`). |
+
+Script load order in `index.html`: exceljs, scoring, native, report, report-export, notify, app, scores, life, tasks, ui.
+
+## 3. Files
+
+| File | Job |
+|---|---|
+| `www/index.html` | All screens and sheets (markup only). |
+| `www/style.css` | All styling. Later "update N" blocks at the bottom override earlier rules, so new fixes are appended there. |
+| `www/scoring.js` | Scoring maths: period reports, per-habit heat, projections (`projectPeriod`), life report/series/stats. |
+| `www/app.js` | State, Today list, drag-to-reorder (`startPress`), due-day highlight, navigation stack and Android back handling. |
+| `www/scores.js` | Small score tab under each habit row (Week / Month / Year: last period, then projected). |
+| `www/life.js` | Progress search box (includes ended habits) and the per-habit "life" page. |
+| `www/tasks.js` | Tasks, task editor, calendar (small and wide), calendar animation. |
+| `www/ui.js` | Habit editor sheet, Progress screen (charts, heatmaps, pager), Excel export, backup (Eject / Insert), `showScreen`. |
+| `www/notify.js` | Local notifications for reminders. |
+| `www/report.js`, `report-export.js` | Excel progress report building and export (ExcelJS). |
+| `www/native.js` | Capacitor helpers (share, filesystem). |
+| `scripts/patch-android.sh`, `android-overlay/` | Adds the reminder icon and exact-alarm permissions to the generated Android project. |
+
+## 4. Data model
+
+| Object | Shape |
+|---|---|
+| State | `{habits, log, archive, tasks}` |
+| Habit | `{id, name, icon, freq: day\|week\|month, target, created, notify:{on, times[], items[{wd, nth?, time}]}, deadline?, dlStart?}` |
+| Log | `log[YYYY-MM-DD][habitId] = count` |
+| Task | `{id, name, icon, date, repeat: none\|day\|week\|month\|year, dates?[], doneOn:{YYYY-MM-DD:true}}`. If `dates` exists the task occurs on those dates only. Month and year repeats clamp to the month's last day. |
+| Backup (Eject) | Version 3 file: habits, archive, tasks, log. Older backups still restore. Eject saves everything the app stores. |
+
+## 5. Features (what the owner sees)
+
+| Area | Behaviour |
+|---|---|
+| Today | Habit rows with count buttons, drag to reorder by long-press. Weekly and monthly habits get a soft yellow (weekly) or red (monthly) highlight and a small seal on their reminder day. Under each row a tab shows Week / Month / Year scores as `last › projected`. |
+| Tasks | Below habits on Today. Glass capsule, rhombus tick on the right, drag to reorder. Overdue one-off tasks stay visible until done. Editor: modes "One day" or "Several days" (chips of dates added by hand), repeat Never / Daily / Weekly / Monthly / Yearly. |
+| Add menu | The floating + opens a menu: new habit or new task. |
+| Calendar (small) | Opened by tapping the moon map on Today. Habit reminder days are tiny dots on TOP of the date number (yellow weekly, red monthly, cream last day of a deadline habit; one dot per habit). Tasks are pink-violet diamonds BELOW the number. Legend, a notice listing habits that have no reminder days (so they cannot appear), and an agenda for the selected day with "Add a task on this day" and "Today". Swipe sideways to change month. |
+| Calendar (wide) | Tap the month capsule (shows "Open" / "Close"). Card widens and grows to full height; each day cell lists its tasks first, then habit lines. A small + on the selected day adds a task; tapping a task chip edits it. Animation is staged (fade out, grow the empty card, fade in) to stay smooth. |
+| Title capsule | Font size is `clamp(14px, 10vw - 19.5px, 24px)`, the largest that fits "September 2026" plus the "Close" tag at 360 to 430 px wide; the tag sits right after the month text. Do not shrink it without being asked. |
+| Progress | Charts and heatmaps for Week / Month / Year with relative labels ("This week", "Last month"), swipe pager, per-habit picker, "Battles won" stat. Search box also finds ended habits and opens their life page (grade card, stats, chart, heatmap). Excel report export. |
+| Back gesture | `@capacitor/app` backButton listener. Order: close open sheet, then close calendar, then life page, then Progress goes to Today, and only back on Today exits the app. Browser fallback uses history.pushState. Layers register with `pushNav(id, closeFn)` and `dropNav(id)`. |
+| Backup | "Eject" writes a backup file, "Insert" restores it. |
+
+## 6. Known open points
+
+| Item | Status |
+|---|---|
+| Does "days left" on deadline habits count today? | Asked once, never answered by the owner. Ask before changing. |
+| Real-phone check of the back gesture | Reported failing on build 28; fixed with the app plugin in 29. Owner has not confirmed yet. If it still exits the app, the plugin was not picked up: ask for a screenshot of the Actions run. |
+| Ideas offered, not requested | Task notifications; tasks inside Excel reports; collapsible habit score tabs. |
+
+## 7. Changelog (newest first)
+
+| Build | Change |
+|---|---|
+| 30 | Calendar title capsule: largest possible text that does not protrude, "Open"/"Close" tag directly beside the month (no gap). Added this HANDOFF file, also attached to every GitHub release. |
+| 29 | Smoother small to wide calendar animation, tag clipped inside capsule, Android back button via `@capacitor/app` (needs package.json + package-lock.json). |
+| 28 | Wide calendar with title capsule, layout "S", back layering through history API (did not work on the phone). |
+| 26 to 27 | Yearly and several-dates tasks, calendar notice for habits without reminder days, per-habit calendar dots. |
+| 24 to 25 | Tasks, calendar overlay, reminder-day highlight, per-habit score tab (design D), Progress search with life page, "Battles won" rename, backup version 3. |
+
+## 8. Rules for changing the code
+
+| Rule | Why |
+|---|---|
+| If you add an npm package, run `npm install --package-lock-only` so the lock file matches. | CI uses `npm ci` and fails on a mismatch. |
+| Append new CSS as an "update N" block at the end of `style.css` and use `!important` only where an older block already does. | Several older rules use `!important` on `.calbtn`. |
+| Anything new that is saved must be added to `backupJson`, `parseBackup` and keep old backups restorable. | The owner relies on Eject. |
+| Register every new overlay or sheet with `pushNav` / `dropNav`. | Otherwise the phone's back gesture closes the app. |
+| In tests use `page.clock.setFixedTime`, not `clock.install`. | The latter freezes timers and animations. |
