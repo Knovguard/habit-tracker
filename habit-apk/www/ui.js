@@ -234,46 +234,78 @@ function pendingNote(e, now) {
   return S.ymd(e) >= nowKey ? `<div class="pending"><span>🌙</span> Today isn't counted until the day is over. It joins your score tomorrow.</div>` : "";
 }
 
-/** Bar chart. Week/month: battles won per day. Year: consistency per month. */
-function timeChart(kind, s, e, today, habits) {
+/* ---------- colours: shades of the habit's type colour, gold = the maximum ---------- */
+const GOLD = "#ffd84a";
+const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+function mixHex(a, b, t) {
+  const x = hexRgb(a), y = hexRgb(b);
+  return "#" + x.map((v, i) => Math.round(v * t + y[i] * (1 - t)).toString(16).padStart(2, "0")).join("");
+}
+const MOON = "#efe6c6", PURPLE = "#b18cff";
+/** The colour of what is being shown: its frequency colour for one habit, moon cream for all habits together. */
+const typeColor = (habits) => (habits.length === 1 ? FREQ[habits[0].freq].color : MOON);
+/** Bar colour for a consistency percentage: a stronger shade the higher it is, gold once it is (almost) all of it. */
+function barFill(pct, base) {
+  if (pct >= 95) return GOLD;
+  const op = pct >= 85 ? .78 : pct >= 70 ? .64 : pct >= 55 ? .52 : pct >= 40 ? .40 : pct >= 25 ? .30 : .22;
+  return mixHex(base, "#0c1233", op);
+}
+
+/** Bars of a period for one habit or all habits: [{label, v, sch, pct, future}]. Year bars are consistency per month. */
+function timeBars(kind, s, e, today, habits) {
+  const one = habits.length === 1 ? habits[0] : null;
   const bars = [];
-  let title;
   if (kind === "year") {
-    title = "Consistency per month";
     for (let m = 0; m < 12; m++) {
       const ms = new Date(s.getFullYear(), m, 1), me = S.monthRange(ms)[1];
       if (ms > today) { bars.push({ label: MON3[m][0], future: true }); continue; }
       const ov = S.buildReport(habits, state.log, "month", ms, me, today).overall;
-      bars.push({ label: MON3[m][0], v: ov ? ov.pct : 0, color: ov ? GCOL[ov.grade] : "#39424f", txt: ov ? String(Math.round(ov.pct)) : "" });
+      bars.push({ label: MON3[m][0], v: ov ? ov.pct : 0, sch: 100, pct: ov ? ov.pct : 0 });
     }
-  } else {
-    title = "Battles won per day";
-    for (let d = new Date(s); d <= e; d = S.addDays(d, 1)) {
-      const dd = new Date(d), day = state.log[S.ymd(dd)] || {};
-      const v = habits.reduce((a, h) => a + (day[h.id] || 0), 0);
-      const label = kind === "week" ? DOW3[(dd.getDay() + 6) % 7]
-        : (dd.getDate() === 1 || dd.getDate() % 5 === 0) ? String(dd.getDate()) : "";
-      const weekend = (dd.getDay() + 6) % 7 >= 5;
-      bars.push({ label, v, future: dd > today, color: weekend ? "#8ea6ff" : "#4ee38f", txt: kind === "week" && v ? String(v) : "" });
-    }
+    return { title: "Consistency per month", bars };
   }
-  const W = 320, H = 150, top = 16, bot = 20, side = 6, n = bars.length;
-  const max = kind === "year" ? 100 : Math.max(1, ...bars.map((b) => b.v || 0));
-  const bw = (W - side * 2) / n, gap = Math.min(6, bw * 0.25), ch = H - top - bot;
-  let svg = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}">`;
-  svg += `<line x1="${side}" y1="${H - bot}" x2="${W - side}" y2="${H - bot}" stroke="#262f5e"/>`;
+  for (let d = new Date(s); d <= e; d = S.addDays(d, 1)) {
+    const dd = new Date(d), key = S.ymd(dd), day = state.log[key] || {};
+    const v = habits.reduce((a, h) => a + (day[h.id] || 0), 0);
+    const label = kind === "week" ? DOW3[(dd.getDay() + 6) % 7][0] : String(dd.getDate());
+    let pct;
+    if (one) pct = one.freq === "day" ? 100 * Math.min(v, one.target) / one.target : v > 0 ? 100 : 0;
+    else { const sc = S.dayHeat(habits, state.log, key).score; pct = sc == null ? 0 : sc * 100; }
+    bars.push({ label, v, sch: one && one.freq === "day" ? one.target : 0, pct, future: dd > today });
+  }
+  return { title: "Battles won per day", bars };
+}
+
+/** The bar chart: thin rounded bars in shades of `base`, gold for the maximum, a dark bar behind = what was scheduled. */
+function barSvg(bars, { kind, base, ghost }) {
+  const W = 340, H = 128, pl = 6, pb = 18, pt = 8, n = bars.length, ch = H - pb - pt;
+  const top = Math.max(1, ...bars.map((b) => Math.max(b.v || 0, b.sch || 0))) * 1.06;
+  const bwt = (W - pl * 2) / n, bw = bwt * (n < 15 ? .62 : .6), rx = Math.min(5, bw / 2);
+  const every = n <= 12 ? 1 : 5;
+  let out = `<svg class="bars" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img"><defs><linearGradient id="gd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3b8"/><stop offset="1" stop-color="#ffd84a"/></linearGradient></defs>`;
   bars.forEach((b, i) => {
-    const x = side + i * bw + gap / 2, w = bw - gap, cx = x + w / 2;
-    if (b.future) svg += `<rect x="${x}" y="${H - bot - 2}" width="${w}" height="2" fill="#262f5e"/>`;
+    const x = pl + i * bwt + (bwt - bw) / 2;
+    if (b.future) out += `<rect x="${x.toFixed(1)}" y="${H - pb - 3}" width="${bw.toFixed(1)}" height="3" rx="1.5" fill="#28326a" fill-opacity=".55"/>`;
     else {
-      const h = Math.max(b.v ? (b.v / max) * ch : 0, b.v ? 2 : 1.5), y = H - bot - h;
-      svg += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="${b.v ? b.color : "#262f5e"}"/>`;
-      if (b.txt) svg += `<text x="${cx}" y="${y - 3}" text-anchor="middle">${b.txt}</text>`;
+      if (ghost && b.sch) { const hs = (b.sch / top) * ch; out += `<rect x="${x.toFixed(1)}" y="${(H - pb - hs).toFixed(1)}" width="${bw.toFixed(1)}" height="${hs.toFixed(1)}" rx="${rx.toFixed(1)}" fill="#242c63"/>`; }
+      if (b.v > 0) {
+        const hd = Math.max(3, (b.v / top) * ch), y = (H - pb - hd).toFixed(1);
+        if (b.pct >= 95) out += `<rect class="gold" x="${x.toFixed(1)}" y="${y}" width="${bw.toFixed(1)}" height="${hd.toFixed(1)}" rx="${rx.toFixed(1)}" fill="url(#gd)"/>`;
+        else out += `<rect x="${x.toFixed(1)}" y="${y}" width="${bw.toFixed(1)}" height="${hd.toFixed(1)}" rx="${rx.toFixed(1)}" fill="${base}" fill-opacity="${barOpacity(b.pct)}"/>`;
+      } else if (!(ghost && b.sch)) out += `<rect x="${x.toFixed(1)}" y="${H - pb - 3}" width="${bw.toFixed(1)}" height="3" rx="1.5" fill="#28326a"/>`;
     }
-    if (b.label) svg += `<text x="${cx}" y="${H - 6}" text-anchor="middle">${b.label}</text>`;
+    if (b.label && (i % every === 0 || (n > 12 && i === n - 1))) out += `<text x="${(x + bw / 2).toFixed(1)}" y="${H - 3}" font-size="9.5" fill="#6f79a8" text-anchor="middle">${b.label}</text>`;
   });
-  const note = kind === "year" ? "" : `<div class="noteline" style="padding:4px 0 0">Blue bars are weekends</div>`;
-  return `<h4>${title}</h4>${svg}</svg>${note}`;
+  return out + "</svg>";
+}
+/** How strong a bar's shade is for a consistency percentage (F ... A). Gold takes over from 95%. */
+function barOpacity(pct) { return pct >= 85 ? .78 : pct >= 70 ? .64 : pct >= 55 ? .52 : pct >= 40 ? .40 : pct >= 25 ? .30 : .22; }
+
+/** Bar chart with its title and a note (used on the Today habit screen). */
+function timeChart(kind, s, e, today, habits) {
+  const base = typeColor(habits), { title, bars } = timeBars(kind, s, e, today, habits);
+  const note = `<div class="noteline" style="padding:4px 0 0">${kind === "year" ? "Shade = how consistent that month was. Gold = the maximum (S)." : "Shade = share of that day's goal you hit. Gold = all of it."}</div>`;
+  return `<h4>${title}</h4>${barSvg(bars, { kind, base })}${note}`;
 }
 
 /* =====================================================================
@@ -294,13 +326,15 @@ function makePager(cfg) {
     const rep = S.buildReport(cfg.habits(), state.log, kind, s, e, today);
 
     document.querySelectorAll(`#${cfg.tabs} button`).forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
-    el(cfg.name).textContent = periodLabel(kind, s) + "  (" + relativePeriod(kind, idx) + ")";
-    el(cfg.range).textContent = periodSub(kind, s, e);
-    el(cfg.prev).disabled = idx >= list.length - 1;
-    el(cfg.next).disabled = idx <= 0;
+    if (cfg.name && el(cfg.name)) {
+      el(cfg.name).textContent = periodLabel(kind, s) + "  (" + relativePeriod(kind, idx) + ")";
+      el(cfg.range).textContent = periodSub(kind, s, e);
+      el(cfg.prev).disabled = idx >= list.length - 1;
+      el(cfg.next).disabled = idx <= 0;
+    }
     if (cfg.onDraw) cfg.onDraw({ kind, s, e });
 
-    slide.innerHTML = cfg.slideHtml({ kind, s, e, today, now, rep });
+    slide.innerHTML = cfg.slideHtml({ kind, s, e, today, now, rep, idx, count: list.length });
     slide.classList.remove("enter-l", "enter-r");
     if (anim) { void slide.offsetWidth; slide.classList.add("enter-" + anim); }
   }
@@ -313,8 +347,7 @@ function makePager(cfg) {
   document.querySelectorAll(`#${cfg.tabs} button`).forEach((b) => {
     b.onclick = () => { tab = b.dataset.tab; idx = 0; draw(); };
   });
-  el(cfg.prev).onclick = () => step(+1);
-  el(cfg.next).onclick = () => step(-1);
+  if (cfg.prev && el(cfg.prev)) { el(cfg.prev).onclick = () => step(+1); el(cfg.next).onclick = () => step(-1); }
 
   const pane = el(cfg.pane), slide = el(cfg.slide);
   let x0 = 0, dx = 0, on = false;
@@ -337,7 +370,7 @@ function makePager(cfg) {
   pane.addEventListener("pointerleave", end);
 
   return {
-    draw,
+    draw, step,
     reset() { tab = "weeks"; idx = 0; },
     current() { const l = periods(); const i = Math.min(idx, l.length - 1); return { kind: KIND[tab], s: l[i][0], e: l[i][1] }; },
   };
@@ -361,18 +394,20 @@ function habitBars(rep) {
   }).join("");
 }
 
-/* ---------- heat map (month = calendar, year = weeks grid like Anki) ---------- */
-const HEAT = ["#262f5e", "#1d5a48", "#238a5c", "#3fc07c", "#a6ffcf"];   // missed, low, mid, high, perfect
-const HEAT_NONE = "#161c44", HEAT_FUTURE = "#11163a";
+/* ---------- heat map (squares in the type colour; gold = a perfect day) ---------- */
+const PANEL = "#0c1233";
+/** missed, some, most, perfect (gold) */
+const palette = (base) => [mixHex("#ffffff", PANEL, .07), mixHex(base, PANEL, .30), mixHex(base, PANEL, .62), GOLD];
+let HEAT = palette(MOON);
+const HEAT_NONE = "#10173c", HEAT_FUTURE = "#0e1438";
 function heatLevel(score) {
   if (score == null) return -1;
   if (score <= 0) return 0;
-  if (score <= 1 / 3) return 1;
-  if (score <= 2 / 3) return 2;
-  if (score < 1) return 3;
-  return 4;
+  if (score <= .5) return 1;
+  if (score < 1) return 2;
+  return 3;
 }
-let progressHabitId = null;      // habit picked on the Progress tab (null = all habits); never saved
+let progressHabitId = null;      // habit open in the Progress popup (null = all habits); never saved
 function selHabit() { return progressHabitId ? state.habits.find((h) => h.id === progressHabitId) || null : null; }
 /** Heat value of one day: all habits together, or just the picked habit. */
 function heatFor(key) {
@@ -394,130 +429,159 @@ function describeDay(key) {
   return `${label}: ${h.done} of ${h.due} goals (${Math.round(h.score * 100)}%)`;
 }
 
-function heatGrid(s, e, today, todayKey) {
-  const nowKey = S.ymd(new Date());
-  const lead = (s.getDay() + 6) % 7;                    // Monday-first; a week starts at 0
-  let html = `<div class="hm-month">` + DOW3.map((d) => `<div class="hm-dow">${d[0]}</div>`).join("");
-  html += "<div></div>".repeat(lead);
-  for (let d = new Date(s); d <= e; d = S.addDays(d, 1)) {
-    const key = S.ymd(d);
-    let cls;
-    if (key > todayKey) cls = "hc f";
-    else { const l = heatLevel(heatFor(key).score); cls = l < 0 ? "hc n" : `hc l${l}`; }
-    if (key === nowKey) cls += " today";
-    html += `<div class="${cls}" data-d="${key}">${d.getDate()}</div>`;
-  }
-  return html + "</div>";
+/** One square. `fn(key)` gives {score}. */
+function heatRect(x, y, sz, rx, key, todayKey, nowKey, fn) {
+  let fill, cls = "";
+  if (key > todayKey) fill = HEAT_FUTURE;
+  else { const l = heatLevel(fn(key).score); fill = l < 0 ? HEAT_NONE : HEAT[l]; if (l === 3) cls = "gold"; }
+  if (key === nowKey) cls += " today";
+  return `<rect${cls ? ` class="${cls.trim()}"` : ""} x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${sz.toFixed(1)}" height="${sz.toFixed(1)}" rx="${rx}" fill="${fill}" data-d="${key}"/>`;
 }
 
-function heatYear(s, today, todayKey) {
-  const nowKey = S.ymd(new Date());
-  const y = s.getFullYear(), jan1 = new Date(y, 0, 1);
-  const lead = (jan1.getDay() + 6) % 7, total = S.isLeap(y) ? 366 : 365;
-  const cols = Math.ceil((lead + total) / 7);
-  const W = 330, left = 12, top = 14, step = (W - left) / cols, cell = step - 1.3, H = top + 7 * step + 2;
-  let svg = `<svg class="hm-year" viewBox="0 0 ${W} ${H}" role="img" aria-label="Year heat map">`;
-  ["M", "W", "F"].forEach((t, i) => { svg += `<text x="0" y="${top + (i * 2) * step + cell * 0.8}" font-size="7" fill="#8e98c4">${t}</text>`; });
-  for (let m = 0; m < 12; m++) {
-    const c = Math.floor((lead + S.dayOfYear(new Date(y, m, 1)) - 1) / 7);
-    svg += `<text x="${left + c * step}" y="9" font-size="8" fill="#8e98c4">${MON3[m]}</text>`;
-  }
-  for (let i = 0; i < total; i++) {
-    const date = S.addDays(jan1, i), key = S.ymd(date);
-    const c = Math.floor((lead + i) / 7), r = (date.getDay() + 6) % 7;
-    let fill;
-    if (key > todayKey) fill = HEAT_FUTURE;
-    else { const l = heatLevel(heatFor(key).score); fill = l < 0 ? HEAT_NONE : HEAT[l]; }
-    svg += `<rect x="${(left + c * step).toFixed(2)}" y="${(top + r * step).toFixed(2)}" width="${cell.toFixed(2)}" height="${cell.toFixed(2)}" rx="1.2" fill="${fill}" data-d="${key}"${key === nowKey ? ' class="today"' : ""}/>`;
+/** Month: one square per day, a row per week. */
+function heatGrid(s, e, today, todayKey, fn = heatFor) {
+  const nowKey = S.ymd(new Date()), sz = 25, g = 5;
+  const lead = (s.getDay() + 6) % 7, days = S.diffDays(s, e);
+  const rows = Math.ceil((lead + days) / 7), W = 7 * sz + 6 * g, H = 14 + rows * sz + (rows - 1) * g;
+  let svg = `<svg class="hm-svg" viewBox="0 0 ${W} ${H}" style="width:${W}px;height:${H}px" role="img" aria-label="Day by day heat map">`;
+  DOW3.forEach((d, c) => { svg += `<text x="${c * (sz + g) + sz / 2}" y="9" font-size="9" fill="#6f79a8" text-anchor="middle">${d[0]}</text>`; });
+  for (let i = 0; i < days; i++) {
+    const date = S.addDays(s, i), c = (lead + i) % 7, r = Math.floor((lead + i) / 7);
+    svg += heatRect(c * (sz + g), 14 + r * (sz + g), sz, 7, S.ymd(date), todayKey, nowKey, fn);
   }
   return svg + "</svg>";
 }
 
-function heatmapHtml(kind, s, e, today) {
+/** Week: the chosen week and the seven before it, a column per week. */
+function heatWeeks(s, today, todayKey, fn = heatFor) {
+  const nowKey = S.ymd(new Date()), sz = 16, g = 4.5, lab = 14, cols = 8;
+  const W = lab + cols * sz + (cols - 1) * g, H = 7 * sz + 6 * g;
+  const first = S.addDays(s, -7 * (cols - 1));
+  let svg = `<svg class="hm-svg" viewBox="0 0 ${W} ${H}" style="width:${W}px;height:${H}px" role="img" aria-label="Last 8 weeks heat map">`;
+  DOW3.forEach((d, r) => { svg += `<text x="0" y="${(r * (sz + g) + sz * .74).toFixed(1)}" font-size="9" fill="#6f79a8">${d[0]}</text>`; });
+  for (let c = 0; c < cols; c++) for (let r = 0; r < 7; r++) {
+    const key = S.ymd(S.addDays(first, c * 7 + r));
+    svg += heatRect(lab + c * (sz + g), r * (sz + g), sz, 4.5, key, todayKey, nowKey, fn);
+  }
+  return svg + `</svg><div class="mon" style="width:${W}px;margin:3px auto 0;padding-left:${lab}px"><span>8 weeks ago</span><span>${S.ymd(s) >= S.ymd(S.weekRange(new Date())[0]) ? "this week" : "that week"}</span></div>`;
+}
+
+/** Year: 53 thin columns. */
+function heatYear(s, today, todayKey, fn = heatFor) {
+  const nowKey = S.ymd(new Date());
+  const y = s.getFullYear(), jan1 = new Date(y, 0, 1);
+  const lead = (jan1.getDay() + 6) % 7, total = S.isLeap(y) ? 366 : 365;
+  const cols = Math.ceil((lead + total) / 7), g = 1.3, W = 316, sz = (W - (cols - 1) * g) / cols, H = 7 * sz + 6 * g;
+  let svg = `<svg class="hm-svg" viewBox="0 0 ${W} ${H.toFixed(1)}" style="width:100%;height:${H.toFixed(0)}px" role="img" aria-label="Year heat map">`;
+  for (let i = 0; i < total; i++) {
+    const date = S.addDays(jan1, i), c = Math.floor((lead + i) / 7), r = (date.getDay() + 6) % 7;
+    svg += heatRect(c * (sz + g), r * (sz + g), sz, 1.2, S.ymd(date), todayKey, nowKey, fn);
+  }
+  return svg + `</svg><div class="mon">${MON3.map((m) => `<span>${m[0]}</span>`).join("")}</div>`;
+}
+
+const HEAT_TITLE = { week: "Last 8 weeks", month: "Day by day", year: "Whole year" };
+/** The heat panel: title (with the tapped day on the right), squares and legend. */
+function heatPanel(kind, s, e, today, fn, label) {
   const todayKey = S.ymd(today);
-  const one = selHabit();
+  const grid = kind === "year" ? heatYear(s, today, todayKey, fn) : kind === "month" ? heatGrid(s, e, today, todayKey, fn) : heatWeeks(s, today, todayKey, fn);
+  const sq = `<i style="background:${HEAT[0]}"></i><i style="background:${HEAT[1]}"></i><i style="background:${HEAT[2]}"></i><i style="background:${GOLD};box-shadow:0 0 6px rgba(255,216,74,.6)"></i>`;
+  return `<div class="pbox"><div class="pt"><b>${HEAT_TITLE[kind]}</b><span id="hm-readout" class="pr"></span></div>${grid}<div class="hl">Less ${sq} ${label}</div></div>`;
+}
+
+/** Counts for the notes in the details section. */
+function heatNotes(kind, s, e, today) {
+  const todayKey = S.ymd(today), one = selHabit();
   let tracked = 0, perfect = 0, sum = 0, total = 0;
   for (let d = new Date(s); d <= e && S.ymd(d) <= todayKey; d = S.addDays(d, 1)) {
     const h = heatFor(S.ymd(d));
     if (h.score == null) continue;
-    tracked++; sum += h.score; total += h.count || 0; if (h.score === 1) perfect++;
+    tracked++; sum += h.score; if (h.score === 1) perfect++;
   }
+  const day = (k) => state.log[k] || {};
+  for (let d = new Date(s); d <= e && S.ymd(d) <= todayKey; d = S.addDays(d, 1)) { const r = day(S.ymd(d)); (one ? [one] : state.habits).forEach((h) => { total += r[h.id] || 0; }); }
   let line;
-  if (one && one.freq !== "day") {
-    line = tracked ? `${tracked} day${tracked === 1 ? "" : "s"} done  ·  ${total} ${total === 1 ? "battle" : "battles"} won` : "No battles won in this period yet.";
-  } else {
-    line = tracked
-      ? `${tracked} day${tracked === 1 ? "" : "s"} tracked  ·  ${perfect} perfect  ·  average ${Math.round((sum / tracked) * 100)}%`
-      : "Nothing tracked in this period yet.";
-  }
+  if (one && one.freq !== "day") line = tracked ? `${tracked} day${tracked === 1 ? "" : "s"} done  ·  ${total} ${total === 1 ? "battle" : "battles"} won` : "No battles won in this period yet.";
+  else line = tracked ? `${tracked} day${tracked === 1 ? "" : "s"} tracked  ·  ${perfect} perfect  ·  average ${Math.round((sum / tracked) * 100)}%` : "Nothing tracked in this period yet.";
   const note = !one ? "Shade = share of that day's goals you hit. Weekly and monthly sessions count when you do them and never count against the other days."
     : one.freq === "day" ? "Shade = share of this habit's daily target you hit."
     : "Bright days are days you did this habit. Rest days stay dark.";
-  const legend = `<div class="hm-legend">Less ${HEAT.map((c) => `<i style="background:${c}"></i>`).join("")} More</div>`;
-  return `<h4>Heat map</h4>${kind === "year" ? heatYear(s, today, todayKey) : heatGrid(s, e, today, todayKey)}
-    ${legend}<div id="hm-readout" class="hm-readout">Tap a day for details</div>
-    <div class="hm-line">${line}</div>
-    <div class="hm-note">${note}</div>`;
+  return { line, note, tracked, perfect, total, avg: tracked ? sum / tracked : null };
 }
 
-function pickHabit(id) { progressHabitId = id; progress.draw(); }
-$("chart-pane").addEventListener("click", (ev) => {
-  const row = ev.target.closest && ev.target.closest("[data-habit]");
+/** Opens a habit (or All habits) in the Progress popup. Defined in progress.js. */
+function pickHabit(id) { openHabitPop(id); }
+/** A tap in the popup: a habit row of the "By habit" list, a day square, or a step to the previous / next period. */
+document.addEventListener("click", (ev) => {
+  const step = ev.target.closest && ev.target.closest("[data-step]");
+  if (step && !step.disabled) {
+    if (step.closest("#chart-pane")) progress.step(+step.dataset.step);
+    else if (step.closest("#tp-pane") && typeof tpager !== "undefined") tpager.step(+step.dataset.step);
+    return;
+  }
+  const row = ev.target.closest && ev.target.closest("#pop-sum [data-habit]");
   if (row) { pickHabit(row.dataset.habit); return; }
-  if (ev.target.closest && ev.target.closest("[data-back]")) { pickHabit(null); return; }
-  const t = ev.target.closest && ev.target.closest("[data-d]");
+  const t = ev.target.closest && ev.target.closest("#chart-pane [data-d]");
   if (!t) return;
   document.querySelectorAll("#chart-slide .sel").forEach((x) => x.classList.remove("sel"));
   t.classList.add("sel");
   const r = $("hm-readout");
   if (r) r.textContent = describeDay(t.dataset.d);
 });
-
-$("chart-pane").addEventListener("keydown", (ev) => {
+$("pop-sum").addEventListener("keydown", (ev) => {
   if (ev.key !== "Enter" && ev.key !== " ") return;
   const row = ev.target.closest && ev.target.closest("[data-habit]");
   if (row) { ev.preventDefault(); pickHabit(row.dataset.habit); }
 });
 
-let progressView = "graphs";     // never saved: the app always opens on the graphs
+/** Title row of a chart panel: ‹ This month › on the left, what gold means on the right. */
+function chartTitle(kind, s, idx, count, legend) {
+  const name = idx === 0 ? "This " + kind : idx === 1 ? "Last " + kind : periodLabel(kind, s);
+  const btn = (d, ch, off, label) => `<button type="button" class="stp" data-step="${d}" aria-label="${label}"${off ? " disabled" : ""}>${ch}</button>`;
+  return `<div class="pt"><span class="pnav">${btn(1, "‹", idx >= count - 1, "Previous period")}<b>${name}</b>${btn(-1, "›", idx <= 0, "Next period")}</span>${legend}</div>`;
+}
+const statTiles = (arr) => `<div class="stats">${arr.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join("")}</div>`;
 
 const progress = makePager({
-  tabs: "out-tabs", name: "pg-name", range: "pg-range", prev: "pg-prev", next: "pg-next",
+  tabs: "out-tabs",
   pane: "chart-pane", slide: "chart-slide",
   habits: () => { const h = selHabit(); return h ? [h] : state.habits; },
   first: firstDataDay,
   onDraw: ({ kind, s }) => {
     $("btn-export-one").textContent = `Export ${periodLabel(kind, s)} to Excel`;
-    document.querySelectorAll("#view-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.view === progressView));
+    const h = selHabit();
+    HEAT = palette(typeColor(h ? [h] : []));
   },
-  slideHtml: ({ kind, s, e, today, now, rep }) => {
-    const one = selHabit();
-    const wait = pendingNote(e, now);
+  slideHtml: ({ kind, s, e, today, now, rep, idx, count }) => {
+    const one = selHabit(), habits = one ? [one] : state.habits;
+    const goal = one ? "Target reached" : "All goals done";
+    const { bars } = timeBars(kind, s, e, today, habits);
+    const legend = `<span class="lg2"><i></i>${goal}</span>`;
+    const chart = `<div class="pbox">${chartTitle(kind, s, idx, count, legend)}<div class="chart">${barSvg(bars, { kind, base: typeColor(habits) })}</div></div>`;
+    const heat = heatPanel(kind, s, e, today, heatFor, goal);
+    const tally = heatNotes(kind, s, e, today);
+    let stats, sum;
+    const range = `<div class="prange">${periodLabel(kind, s)} · ${periodSub(kind, s, e)}</div>`;
     if (one) {
-      const row = rep.rows[0], st = S.streak(one, state.log, now);
-      const bar = `<div class="pickbar"><button class="chip" data-back type="button">‹ All habits</button>
-        <span class="pickname"><i style="border-color:${FREQ[one.freq].color}">${esc(one.icon)}</i>${esc(one.name)}</span></div>`;
-      const sum = row.skipped
+      const row = rep.rows[0], st = S.streak(one, state.log, now), life = S.lifeReport(one, state.log, now);
+      const total = Object.values(state.log).reduce((a, d) => a + (d[one.id] || 0), 0);
+      stats = statTiles([[st.best, "Best streak" + (st.unit === "day" ? "" : ` (${st.unit}s)`)], [total, "Times done"], [life ? Math.round(life.pct) + "%" : "–", "Success rate"]]);
+      sum = row.skipped
         ? `<div class="sum"><div class="grade big g-none">–</div><div><b>Not scored here</b><span>${one.freq === "month" && kind === "week" ? "Monthly habits are scored in the Month and Year views." : "Not active in this period."}</span></div></div>`
         : `<div class="sum"><div class="grade big g-${row.grade}">${row.grade}</div><div><b>${Math.round(row.pct)}% consistency</b><span>${row.done} of ${Math.round(row.expected * 10) / 10} expected</span></div></div>`;
-      if (progressView === "heat") return bar + sum + wait + heatmapHtml(kind, s, e, today);
-      const stats = `<div class="stats"><div><b>${st.cur}</b><span>${st.unit}${st.cur === 1 ? "" : "s"} streak</span></div>
-        <div><b>${st.best}</b><span>best (${st.unit}s)</span></div>
-        <div><b>${Object.values(state.log).reduce((a, d) => a + (d[one.id] || 0), 0)}</b><span>battles won</span></div></div>`;
-      return bar + sum + wait + stats + timeChart(kind, s, e, today, [one]);
+      $("pop-sum").innerHTML = range + sum + pendingNote(e, now) + `<div class="hm-line">${tally.line}</div><div class="hm-note">${tally.note}</div>`;
+    } else {
+      const ov = rep.overall, nScored = rep.rows.filter((r) => !r.skipped).length;
+      stats = statTiles([[tally.total, "Battles won"], [tally.perfect, "Perfect days"], [ov ? Math.round(ov.pct) + "%" : "–", "Consistency"]]);
+      sum = `<div class="sum"><div class="grade big g-${ov ? ov.grade : "none"}">${ov ? ov.grade : "–"}</div>
+         <div><b>${ov ? Math.round(ov.pct) + "% consistency" : "Nothing to score yet"}</b>
+         <span>${ov ? `across ${nScored} habit${nScored === 1 ? "" : "s"}` : "Check some habits first"}</span></div></div>`;
+      $("pop-sum").innerHTML = range + sum + pendingNote(e, now) + `<div class="hm-line">${tally.line}</div><div class="hm-note">${tally.note}</div>`
+        + `<h4>By habit</h4><div class="pickhint">Tap a habit to open it.</div>${habitBars(rep)}`;
     }
-    const ov = rep.overall, nScored = rep.rows.filter((r) => !r.skipped).length;
-    const head = `<div class="sum"><div class="grade big g-${ov ? ov.grade : "none"}">${ov ? ov.grade : "–"}</div>
-       <div><b>${ov ? Math.round(ov.pct) + "% consistency" : "Nothing to score yet"}</b>
-       <span>${ov ? `across ${nScored} habit${nScored === 1 ? "" : "s"}` : "Check some habits first"}</span></div></div>`;
-    if (progressView === "heat") return head + wait + heatmapHtml(kind, s, e, today);
-    return head + wait + `<h4>By habit</h4><div class="pickhint">Tap a habit to see its own graph and heat map.</div>${habitBars(rep)}${timeChart(kind, s, e, today, state.habits)}`;
+    return chart + heat + stats;
   },
 });
-document.querySelectorAll("#view-tabs button").forEach((b) => {
-  b.onclick = () => { progressView = b.dataset.view; progress.draw(); };
-});
-function renderOutput(anim) { progress.draw(anim); }
 
 async function exportPeriod(kind, s, e) {
   if (!state.habits.length) { toast("Add a habit first"); return; }
@@ -614,7 +678,7 @@ const BACKUP_APP = "habit-tracker";
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function backupJson() {
-  return JSON.stringify({ app: BACKUP_APP, version: 3, exportedAt: new Date().toISOString(), habits: state.habits, archive: state.archive || [], tasks: state.tasks || [], log: state.log }, null, 1);
+  return JSON.stringify({ app: BACKUP_APP, version: 3, exportedAt: new Date().toISOString(), habits: state.habits, archive: state.archive || [], tasks: state.tasks || [], taskLinks: state.taskLinks || {}, log: state.log }, null, 1);
 }
 function textToBase64(text) {
   const bytes = new TextEncoder().encode(text);
@@ -680,7 +744,11 @@ function parseBackup(text) {
     if (Object.keys(out).length) log[day] = out;
   }
   const tasks = cleanTasks(d.tasks);
-  return { habits, archive, tasks, log, checkins, exportedAt: typeof d.exportedAt === "string" ? d.exportedAt.slice(0, 10) : null };
+  const taskLinks = {};          // hand-made merges and splits of similar tasks (older backups have none)
+  if (d.taskLinks && typeof d.taskLinks === "object") {
+    for (const [k, v] of Object.entries(d.taskLinks)) if (typeof k === "string" && typeof v === "string" && k && v && k.length <= 80 && v.length <= 80) taskLinks[k] = v;
+  }
+  return { habits, archive, tasks, taskLinks, log, checkins, exportedAt: typeof d.exportedAt === "string" ? d.exportedAt.slice(0, 10) : null };
 }
 
 async function insertFile(file) {
@@ -691,6 +759,7 @@ async function insertFile(file) {
     state.habits = b.habits;
     state.archive = b.archive;
     state.tasks = b.tasks;
+    state.taskLinks = b.taskLinks;
     state.log = b.log;
     save();
     detailHabit = null;
@@ -719,16 +788,13 @@ $("f-insert").onchange = (e) => {
    Navigation
    ===================================================================== */
 function showScreen(name) {
-  if (name !== "life") dropNav("life");
   if (name === "today") dropNav("screen");
   else pushNav("screen", () => showScreen("today"));
-  if (name === "life") pushNav("life", () => showScreen("output"));
   $("screen-today").classList.toggle("active", name === "today");
   $("screen-detail").classList.toggle("active", name === "detail");
   $("screen-output").classList.toggle("active", name === "output");
-  $("screen-life").classList.toggle("active", name === "life");
   $("nav-today").classList.toggle("on", name === "today" || name === "detail");
-  $("nav-output").classList.toggle("on", name === "output" || name === "life");
+  $("nav-output").classList.toggle("on", name === "output");
   if (name !== "today" && ghost) { ghost = false; render(); }     // leaving Today always returns to the real today
   if (name === "output") renderOutput();
   window.scrollTo(0, 0);

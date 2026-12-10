@@ -64,64 +64,69 @@
 
 <!-- ============ PROGRESS SCREEN ============ -->
 <main id="screen-output" class="screen">
-  <h1 class="title">Progress</h1>
-  <div class="searchbox">
+  <div class="pghead">
+    <h1 class="title">Progress</h1>
+    <div class="pgright">
+      <div class="bwpill" title="Battles won, all habits"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><svg
+  class="lucide lucide-swords"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="m13 19 6-6" />
+  <path d="M14.5 17.5 3.586 6.586A2 2 0 0 1 3 5.172V3h2.172a2 2 0 0 1 1.414.586L17.5 14.5" />
+  <path d="m14.828 6.172 2.586-2.586A2 2 0 0 1 18.828 3H21v2.172a2 2 0 0 1-.586 1.414l-2.586 2.586" />
+  <path d="m16 16 4 4" />
+  <path d="m19 21 2-2" />
+  <path d="m5 14 4 4" />
+  <path d="m5 21-2-2" />
+  <path d="M7.5 16.5 4 20" /></svg><span>Battles won</span><b id="bw-count">0</b></div>
+      <button id="pg-docs" class="xbtn" type="button" aria-label="Excel reports and backup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><svg
+  class="lucide lucide-file-spreadsheet"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+  <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+  <path d="M8 13h2" />
+  <path d="M14 13h2" />
+  <path d="M8 17h2" />
+  <path d="M14 17h2" /></svg></button>
+    </div>
+  </div>
+  <div class="searchbox" id="searchbox">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-    <input id="search" type="search" placeholder="Search habits, even ended ones" autocomplete="off" aria-label="Search habits">
+    <input id="search" type="search" placeholder="Search habits" autocomplete="off" autocapitalize="off" aria-label="Search">
     <button id="search-clear" type="button" aria-label="Clear search" hidden>×</button>
+    <button id="tg-tasks" class="tgtasks" type="button" aria-pressed="false" aria-label="Include tasks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><svg
+  class="lucide lucide-diamond"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M2.7 10.3a2.41 2.41 0 0 0 0 3.41l7.59 7.59a2.41 2.41 0 0 0 3.41 0l7.59-7.59a2.41 2.41 0 0 0 0-3.41L13.7 2.71a2.41 2.41 0 0 0-3.41 0Z" /></svg><span>Tasks</span></button>
   </div>
-  <div id="search-results" class="results" hidden></div>
-  <div id="out-main">
-  <div class="seg" id="out-tabs">
-    <button data-tab="weeks" class="on">Week</button>
-    <button data-tab="months">Month</button>
-    <button data-tab="years">Year</button>
-  </div>
-
-  <div class="pager">
-    <button id="pg-prev" aria-label="Previous period">‹</button>
-    <div class="pg-title"><b id="pg-name"></b><span id="pg-range"></span></div>
-    <button id="pg-next" aria-label="Next period">›</button>
-  </div>
-
-  <div class="seg view" id="view-tabs">
-    <button data-view="graphs" class="on">Graphs</button>
-    <button data-view="heat">Heat map</button>
-  </div>
-
-  <div id="chart-pane" class="pane"><div id="chart-slide" class="slide"></div></div>
-  <div class="swipe-hint">Swipe left or right to move between periods</div>
-
-  <section class="export">
-    <h3>Output</h3>
-    <button id="btn-export-one" class="wide"></button>
-    <button id="btn-export-all" class="wide alt">Export everything (one Excel workbook)</button>
-  </section>
-
-  <section class="data">
-    <h3>Backup</h3>
-    <button id="btn-eject" class="eject">
-      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 3.5 14h17z"/><rect x="3.5" y="17" width="17" height="3.5" rx="1"/></svg>
-      <span><b>EJECT</b><small>Save all your data to a file</small></span>
-    </button>
-    <button id="btn-insert" class="insert">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="7.5" y="9" width="9" height="13" rx="2"/><path d="M9.5 9V2.5h5V9"/><path d="M11 5.5h.01M13 5.5h.01"/></svg>
-      <span><b>Insert backup</b><small>Restore from an eject file</small></span>
-    </button>
-    <input id="f-insert" type="file" hidden>
-    <div class="hint">Eject before you uninstall or reinstall the app, and keep the file somewhere safe (Files or Drive). After reinstalling, Insert it to carry on where you stopped.</div>
-  </section>
-  </div>
-</main>
-
-<!-- ============ HABIT LIFE SCREEN ============ -->
-<main id="screen-life" class="screen">
-  <div class="dhead">
-    <button id="l-back" aria-label="Back">‹</button>
-    <div class="dtitle"><span id="l-badge" class="badge"></span><div><b id="l-name"></b><span id="l-sub"></span></div></div>
-    <span></span>
-  </div>
-  <div id="l-body"></div>
+  <div id="pg-grid" class="pggrid"></div>
+  <div id="pg-note" class="pgnote"></div>
 </main>
 
 <!-- ============ BOTTOM NAV ============ -->
@@ -262,6 +267,76 @@
   </div>
 </div>
 
+<!-- ============ PROGRESS POPUPS ============ -->
+<div id="pop" class="cal pop" hidden>
+  <div id="pop-panel" class="calpanel poppanel" role="dialog" aria-label="Progress details">
+    <div class="phead">
+      <span id="pop-badge" class="pbadge"></span>
+      <div class="pname"><b id="pop-name"></b><span id="pop-sub"></span></div>
+      <button id="pop-close" class="pclose" type="button" aria-label="Close">×</button>
+    </div>
+    <div id="pop-habit">
+      <div class="ptabs" id="out-tabs">
+        <button data-tab="weeks" class="on"></button>
+        <button data-tab="months"></button>
+        <button data-tab="years"></button>
+      </div>
+      <div id="chart-pane" class="pane"><div id="chart-slide" class="slide"></div></div>
+      <button id="pop-more" class="pmore" type="button" aria-expanded="false">More details</button>
+      <div id="pop-extra" hidden>
+        <div id="pop-sum"></div>
+        <button id="btn-export-one" class="wide alt"></button>
+        <div id="pop-life"></div>
+      </div>
+    </div>
+    <div id="pop-task" hidden>
+      <div id="tp-words" class="merged"></div>
+      <div class="ptabs" id="tp-tabs">
+        <button data-tab="weeks" class="on">Week</button>
+        <button data-tab="months">Month</button>
+        <button data-tab="years">Year</button>
+      </div>
+      <div id="tp-pane" class="pane"><div id="tp-slide" class="slide"></div></div>
+      <div class="phint">Hold a group on the grid to merge or split it</div>
+      <button id="tp-more" class="pmore" type="button" aria-expanded="false">More details</button>
+      <div id="tp-extra" hidden></div>
+    </div>
+  </div>
+</div>
+
+<div id="outsheet" class="cal pop" hidden>
+  <div class="calpanel poppanel" role="dialog" aria-label="Excel reports and backup">
+    <div class="phead"><div class="pname"><b>Reports and backup</b><span>Everything you can save out of the app</span></div>
+      <button id="out-close" class="pclose" type="button" aria-label="Close">×</button></div>
+    <section class="export">
+      <h3>Output</h3>
+      <button id="btn-export-all" class="wide alt">Export everything (one Excel workbook)</button>
+      <div class="hint">To export a single week, month or year, open Progress, tap a habit (or All) and use the button under its chart.</div>
+    </section>
+    <section class="data">
+      <h3>Backup</h3>
+      <button id="btn-eject" class="eject">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 3.5 14h17z"/><rect x="3.5" y="17" width="17" height="3.5" rx="1"/></svg>
+        <span><b>EJECT</b><small>Save all your data to a file</small></span>
+      </button>
+      <button id="btn-insert" class="insert">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="7.5" y="9" width="9" height="13" rx="2"/><path d="M9.5 9V2.5h5V9"/><path d="M11 5.5h.01M13 5.5h.01"/></svg>
+        <span><b>Insert backup</b><small>Restore from an eject file</small></span>
+      </button>
+      <input id="f-insert" type="file" hidden>
+      <div class="hint">Eject before you uninstall or reinstall the app, and keep the file somewhere safe (Files or Drive). After reinstalling, Insert it to carry on where you stopped.</div>
+    </section>
+  </div>
+</div>
+
+<div id="gsheet" class="cal pop" hidden>
+  <div class="calpanel poppanel" role="dialog" aria-label="Merge or split task groups">
+    <div class="phead"><span id="gs-badge" class="pbadge task"></span><div class="pname"><b id="gs-name"></b><span id="gs-sub"></span></div>
+      <button id="gs-close" class="pclose" type="button" aria-label="Close">×</button></div>
+    <div id="gs-body"></div>
+  </div>
+</div>
+
 <div id="toast" class="toast" hidden></div>
 
 <script src="exceljs.min.js"></script>
@@ -275,5 +350,6 @@
 <script src="life.js"></script>
 <script src="tasks.js"></script>
 <script src="ui.js"></script>
+<script src="progress.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 # Habit Tracker: handoff
 
-**Installed version: build 30** (build number = the update zip number = the GitHub release `build-N`)
+**Installed version: build 31** (build number = the update zip number = the GitHub release `build-N`)
 Owner: Cousous (medical student, personal use only, Android phone ~411 px wide, dark UI).
 
 > To any LLM reading this: this file is the full picture of the app as it is installed on the owner's phone.
@@ -17,7 +17,7 @@ Owner: Cousous (medical student, personal use only, Android phone ~411 px wide, 
 | Testing | Test in a browser with Playwright at 360 and 411 px wide, then send a preview PNG. The real phone is only tested by the owner. |
 | Delivery | A zip named `habit-tracker-updateN.zip` where N = new build number. Contents: `www/`, `capacitor.config.json`, `package.json`, `package-lock.json`, `HANDOFF.md`. Tell the owner which of those changed if only some did. |
 | Owner's install routine | Upload zip contents through the GitHub web UI into repo `habit-tracker`, folder `habit-apk` > wait for the green check in Actions > download `HabitTracker.apk` from the newest release > install over the old app (same signing key, data kept). |
-| Naming | Owner counts builds by the zip number. Next build after this one is **31**. |
+| Naming | Owner counts builds by the zip number. Next build after this one is **32**. |
 
 ## 2. Tech stack
 
@@ -32,7 +32,7 @@ Owner: Cousous (medical student, personal use only, Android phone ~411 px wide, 
 | Fonts | Fraunces (serif, titles and numbers), Figtree (sans, UI). Bundled in `www/fonts`. |
 | Colors | bg `#0a0e24`, card `#151c45`, line `#28326a`, text `#f1ecdd`, dim `#8e98c4`, moon `#efe6c6`, ink `#101431`, green `#4ee38f`, yellow `#ffc94a`, red `#ff6370`. Tasks use pink to violet (`#ff9ad5` to `#a99cff`). |
 
-Script load order in `index.html`: exceljs, scoring, native, report, report-export, notify, app, scores, life, tasks, ui.
+Script load order in `index.html`: exceljs, scoring, native, report, report-export, notify, app, scores, life, tasks, ui, progress.
 
 ## 3. Files
 
@@ -43,9 +43,10 @@ Script load order in `index.html`: exceljs, scoring, native, report, report-expo
 | `www/scoring.js` | Scoring maths: period reports, per-habit heat, projections (`projectPeriod`), life report/series/stats. |
 | `www/app.js` | State, Today list, drag-to-reorder (`startPress`), due-day highlight, navigation stack and Android back handling. |
 | `www/scores.js` | Small score tab under each habit row (Week / Month / Year: last period, then projected). |
-| `www/life.js` | Progress search box (includes ended habits) and the per-habit "life" page. |
+| `www/life.js` | "Whole life" section builder (`lifeHtml`, chart, heatmap) shown at the bottom of a habit popup. |
+| `www/progress.js` | Progress grid, search, Tasks mode with English same-meaning grouping, habit and task popups, merge/split sheet, "Reports and backup" overlay. |
 | `www/tasks.js` | Tasks, task editor, calendar (small and wide), calendar animation. |
-| `www/ui.js` | Habit editor sheet, Progress screen (charts, heatmaps, pager), Excel export, backup (Eject / Insert), `showScreen`. |
+| `www/ui.js` | Habit editor sheet, chart and heatmap builders, period pager, Excel export, backup (Eject / Insert), `showScreen`. |
 | `www/notify.js` | Local notifications for reminders. |
 | `www/report.js`, `report-export.js` | Excel progress report building and export (ExcelJS). |
 | `www/native.js` | Capacitor helpers (share, filesystem). |
@@ -55,11 +56,12 @@ Script load order in `index.html`: exceljs, scoring, native, report, report-expo
 
 | Object | Shape |
 |---|---|
-| State | `{habits, log, archive, tasks}` |
+| State | `{habits, log, archive, tasks, taskLinks}` |
 | Habit | `{id, name, icon, freq: day\|week\|month, target, created, notify:{on, times[], items[{wd, nth?, time}]}, deadline?, dlStart?}` |
 | Log | `log[YYYY-MM-DD][habitId] = count` |
 | Task | `{id, name, icon, date, repeat: none\|day\|week\|month\|year, dates?[], doneOn:{YYYY-MM-DD:true}}`. If `dates` exists the task occurs on those dates only. Month and year repeats clamp to the month's last day. |
-| Backup (Eject) | Version 3 file: habits, archive, tasks, log. Older backups still restore. Eject saves everything the app stores. |
+| taskLinks | `{foldedTaskName: representativeFoldedName}`. Manual merge/split of task groups (self-link = kept alone). |
+| Backup (Eject) | Version 3 file: habits, archive, tasks, log, taskLinks (missing in older files = none). Older backups still restore. Eject saves everything the app stores. |
 
 ## 5. Features (what the owner sees)
 
@@ -71,8 +73,8 @@ Script load order in `index.html`: exceljs, scoring, native, report, report-expo
 | Calendar (small) | Opened by tapping the moon map on Today. Habit reminder days are tiny dots on TOP of the date number (yellow weekly, red monthly, cream last day of a deadline habit; one dot per habit). Tasks are pink-violet diamonds BELOW the number. Legend, a notice listing habits that have no reminder days (so they cannot appear), and an agenda for the selected day with "Add a task on this day" and "Today". Swipe sideways to change month. |
 | Calendar (wide) | Tap the month capsule (shows "Open" / "Close"). Card widens and grows to full height; each day cell lists its tasks first, then habit lines. A small + on the selected day adds a task; tapping a task chip edits it. Animation is staged (fade out, grow the empty card, fade in) to stay smooth. |
 | Title capsule | Font size is `clamp(14px, 10vw - 19.5px, 24px)`, the largest that fits "September 2026" plus the "Close" tag at 360 to 430 px wide; the tag sits right after the month text. Do not shrink it without being asked. |
-| Progress | Charts and heatmaps for Week / Month / Year with relative labels ("This week", "Last month"), swipe pager, per-habit picker, "Battles won" stat. Search box also finds ended habits and opens their life page (grade card, stats, chart, heatmap). Excel report export. |
-| Back gesture | `@capacitor/app` backButton listener. Order: close open sheet, then close calendar, then life page, then Progress goes to Today, and only back on Today exits the app. Browser fallback uses history.pushState. Layers register with `pushNav(id, closeFn)` and `dropNav(id)`. |
+| Progress | 4-column grid of round emoji tiles (the Today icons), "All" first, grade badge = last 60 finished days (black X on light chip if younger), ended habits faded. Header: Battles won pill + Reports and backup icon. Live search (anywhere in name, ignores capitals and accents) with a Tasks toggle. Tapping a tile opens a centred popup (calendar-style blur): Week / Month / Year tabs with last-period grade left and projected grade right, pager, bar chart and heat map (type colours: daily green, weekly yellow, monthly red, tasks purple, All cream; gold = maximum), stats, per-period Excel export, and a "Whole life" section. Ended habits show only Whole life. Tasks mode shows task groups (same meaning, English, offline); popup has done-vs-scheduled chart and heat map, no grades; long-press a group to merge or split. |
+| Back gesture | `@capacitor/app` backButton listener. Order: close open sheet, then close calendar, then Progress popups / overlays (`pop`, `outsheet`, `gsheet`), then Progress goes to Today, and only back on Today exits the app. Browser fallback uses history.pushState. Layers register with `pushNav(id, closeFn)` and `dropNav(id)`. |
 | Backup | "Eject" writes a backup file, "Insert" restores it. |
 
 ## 6. Known open points
@@ -87,6 +89,7 @@ Script load order in `index.html`: exceljs, scoring, native, report, report-expo
 
 | Build | Change |
 |---|---|
+| 31 | Progress redesigned: grid with grades, live search, Tasks mode, popups, colour-by-type charts with gold maximum, task groups. Life page merged into the habit popup. Backup now includes `taskLinks`. |
 | 30 | Calendar title capsule: largest possible text that does not protrude, "Open"/"Close" tag directly beside the month (no gap). Added this HANDOFF file, also attached to every GitHub release. |
 | 29 | Smoother small to wide calendar animation, tag clipped inside capsule, Android back button via `@capacitor/app` (needs package.json + package-lock.json). |
 | 28 | Wide calendar with title capsule, layout "S", back layering through history API (did not work on the phone). |
@@ -102,3 +105,9 @@ Script load order in `index.html`: exceljs, scoring, native, report, report-expo
 | Anything new that is saved must be added to `backupJson`, `parseBackup` and keep old backups restorable. | The owner relies on Eject. |
 | Register every new overlay or sheet with `pushNav` / `dropNav`. | Otherwise the phone's back gesture closes the app. |
 | In tests use `page.clock.setFixedTime`, not `clock.install`. | The latter freezes timers and animations. |
+
+
+## Build 31 notes
+- Class names in `style.css` are global. Progress uses `ptk`, `ptasks`, `lgd`, `lg2`, `pt`, `pbox` etc. because `.task`, `.tasks` and `.lg` already belong to Today. Check `grep -n "^\.name" style.css` before adding a class.
+- Habit and task popups show chart, heat map and 3 stat tiles first; period summary, Excel export, By habit (All) and Whole life sit under "More details" (`#pop-extra`, `#tp-extra`). Period navigation: tiny arrows beside the chart title, or swipe.
+- `makePager` now accepts configs without prev/next/name elements and exposes `step()`; `slideHtml` receives `idx` and `count`.
