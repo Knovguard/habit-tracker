@@ -15,6 +15,8 @@ const Notify = (() => {
   const NTH_NAMES = { 1: "1st", 2: "2nd", 3: "3rd", 4: "4th", 5: "Last" };
   const MAX = { day: 6, week: 7, month: 6 };
   const MONTHS_AHEAD = 12;
+  const CYCLES_AHEAD = 30;
+  const Sc = typeof Scoring !== "undefined" ? Scoring : require("./scoring.js");
 
   const hash = (s) => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h) % 200000; };
   // habit x reminder (up to 10) x month (up to 12): stays under the 32-bit limit
@@ -61,7 +63,7 @@ const Notify = (() => {
   /** Number of reminders a habit will actually send. */
   function count(h) {
     if (!h.notify || !h.notify.on) return 0;
-    return h.freq === "day" ? (h.notify.times || []).length : (h.notify.items || []).length;
+    return h.freq === "day" || h.every > 1 ? (h.notify.times || []).length : (h.notify.items || []).length;
   }
 
   /** Human-readable description of one reminder. */
@@ -82,6 +84,7 @@ const Notify = (() => {
   }
 
   function body(h) {
+    if (h.every > 1) return `Time for this one: ${h.target}× ${Sc.everyText(h)}.`;
     if (h.freq === "day") return h.target > 1 ? `Time for your habit (${h.target}× today).` : "Time for your habit today.";
     if (h.freq === "week") return `Keep going: ${h.target}× this week.`;
     return `Keep going: ${h.target}× this month.`;
@@ -113,6 +116,24 @@ const Notify = (() => {
     return out;
   }
 
+  /** "Every X" habits: one reminder on the first day of each stretch. Scheduled ahead, topped up at every opening. */
+  function buildCycle(h, common, now) {
+    const t = (h.notify.times || []).find(validTime);
+    if (!t) return [];
+    const [hh, mm] = t.split(":").map(Number);
+    const out = [];
+    let start = Sc.roundAt(h, now)[0];
+    const first = Sc.roundAt(h, Sc.parse(h.created || h.anchor))[0];
+    if (start < first) start = first;
+    while (out.length < CYCLES_AHEAD) {
+      if (h.deadline && Sc.ymd(start) > h.deadline) break;
+      const when = new Date(start); when.setHours(hh, mm, 0, 0);
+      if (when > now) out.push({ ...common, id: notifId(h.id, 0, out.length), schedule: { at: when.toISOString(), allowWhileIdle: true } });
+      start = Sc.addDays(Sc.roundAt(h, start)[1], 1);
+    }
+    return out;
+  }
+
   /** Build the list of notifications for the habits (pure, testable). */
   function build(habits, now = new Date()) {
     const list = [];
@@ -121,7 +142,9 @@ const Notify = (() => {
       const title = `${h.icon} ${h.name}`;
       const common = { title, body: body(h), smallIcon: "ic_stat_moon" };
 
-      if (h.deadline && /^\d{4}-\d{2}-\d{2}$/.test(h.deadline)) {
+      if (h.every > 1) {
+        list.push(...buildCycle(h, common, now));
+      } else if (h.deadline && /^\d{4}-\d{2}-\d{2}$/.test(h.deadline)) {
         list.push(...buildUntilDeadline(h, common, now));
       } else if (h.freq === "day") {
         (Array.isArray(h.notify.times) ? h.notify.times : []).slice(0, 10).forEach((t, i) => {

@@ -1,6 +1,6 @@
 # Habit Tracker: handoff
 
-**Installed version: build 31** (build number = the update zip number = the GitHub release `build-N`)
+**Installed version: build 32** (build number = the update zip number = the GitHub release `build-N`)
 Owner: Cousous (medical student, personal use only, Android phone ~411 px wide, dark UI).
 
 > To any LLM reading this: this file is the full picture of the app as it is installed on the owner's phone.
@@ -17,7 +17,7 @@ Owner: Cousous (medical student, personal use only, Android phone ~411 px wide, 
 | Testing | Test in a browser with Playwright at 360 and 411 px wide, then send a preview PNG. The real phone is only tested by the owner. |
 | Delivery | A zip named `habit-tracker-updateN.zip` where N = new build number. Contents: `www/`, `capacitor.config.json`, `package.json`, `package-lock.json`, `HANDOFF.md`. Tell the owner which of those changed if only some did. |
 | Owner's install routine | Upload zip contents through the GitHub web UI into repo `habit-tracker`, folder `habit-apk` > wait for the green check in Actions > download `HabitTracker.apk` from the newest release > install over the old app (same signing key, data kept). |
-| Naming | Owner counts builds by the zip number. Next build after this one is **32**. |
+| Naming | Owner counts builds by the zip number. Next build after this one is **33**. |
 
 ## 2. Tech stack
 
@@ -25,14 +25,14 @@ Owner: Cousous (medical student, personal use only, Android phone ~411 px wide, 
 |---|---|
 | App | Plain HTML, CSS and JavaScript in `www/`. No framework, no bundler. |
 | Wrapper | Capacitor 8 (`@capacitor/android`, `core`, `cli`, `filesystem`, `local-notifications`, `share`, `app`). |
-| Build | GitHub Actions workflow (`.github/workflows/build.yml`, copy in `build-workflow-copy.txt`). Runs `npm ci` (so `package-lock.json` MUST match `package.json`), `cap add android`, `scripts/patch-android.sh`, icon generation, `cap sync`, `gradlew assembleDebug`, then publishes release `build-<run number>` with `HabitTracker.apk` and `HANDOFF.md`. |
+| Build | GitHub Actions workflow (`.github/workflows/build.yml`, copy in `build-workflow-copy.txt`). Runs `npm ci` (so `package-lock.json` MUST match `package.json`), `cap add android`, `scripts/patch-android.sh`, icon generation, `cap sync`, `gradlew assembleDebug`, then publishes release `build-<run number>` with `HabitTracker.apk` (the workflow in `.github/workflows/main.yml` does not attach `HANDOFF.md`). |
 | Signing | Fixed `debug.keystore` in the repo, so new versions install over old ones. |
 | Storage | `localStorage["habit-tracker.v1"]`. No server, no account. Uninstalling erases data unless the owner used Eject. |
 | Service worker | `sw.js` is empty on purpose. |
 | Fonts | Fraunces (serif, titles and numbers), Figtree (sans, UI). Bundled in `www/fonts`. |
 | Colors | bg `#0a0e24`, card `#151c45`, line `#28326a`, text `#f1ecdd`, dim `#8e98c4`, moon `#efe6c6`, ink `#101431`, green `#4ee38f`, yellow `#ffc94a`, red `#ff6370`. Tasks use pink to violet (`#ff9ad5` to `#a99cff`). |
 
-Script load order in `index.html`: exceljs, scoring, native, report, report-export, notify, app, scores, life, tasks, ui, progress.
+Script load order in `index.html`: exceljs, scoring, native, report, report-export, notify, icons, wheels, app, scores, life, tasks, ui, progress.
 
 ## 3. Files
 
@@ -41,6 +41,8 @@ Script load order in `index.html`: exceljs, scoring, native, report, report-expo
 | `www/index.html` | All screens and sheets (markup only). |
 | `www/style.css` | All styling. Later "update N" blocks at the bottom override earlier rules, so new fixes are appended there. |
 | `www/scoring.js` | Scoring maths: period reports, per-habit heat, projections (`projectPeriod`), life report/series/stats. |
+| `www/icons.js` | Icon catalogue by theme with English search words (`ICON_THEMES`), `searchIcons`, `makeIconPicker` (used by both editors). Add icons here; avoid emoji newer than Android 11. |
+| `www/wheels.js` | `makeWheel`: the scroll wheels for "Every…". |
 | `www/app.js` | State, Today list, drag-to-reorder (`startPress`), due-day highlight, navigation stack and Android back handling. |
 | `www/scores.js` | Small score tab under each habit row (Week / Month / Year: last period, then projected). |
 | `www/life.js` | "Whole life" section builder (`lifeHtml`, chart, heatmap) shown at the bottom of a habit popup. |
@@ -57,7 +59,9 @@ Script load order in `index.html`: exceljs, scoring, native, report, report-expo
 | Object | Shape |
 |---|---|
 | State | `{habits, log, archive, tasks, taskLinks}` |
-| Habit | `{id, name, icon, freq: day\|week\|month, target, created, notify:{on, times[], items[{wd, nth?, time}]}, deadline?, dlStart?}` |
+| Habit | `{id, name, icon, freq: day\|week\|month, every?, anchor?, target, created, notify:{on, times[], items[{wd, nth?, time}]}, deadline?, dlStart?}` |
+| "Every X" habit | `every` >= 2 and `freq` = the unit. Stretches of X units run back to back from `anchor` (creation day, or the day X or the unit last changed). `target` = times per stretch (max 15). Reminder = `notify.times[0]` on the first day of each stretch (30 scheduled ahead, topped up on every opening). Use `S.isCycle` / `S.isDaily`, never `freq === "day"` alone. |
+| Scoring of "every X" | A stretch counts against you only once its days are over (or its goal is met). Its result is spread evenly over its days, so week / month / year cuts are fair. Longer than 7 days = no week score. Editing a habit into "every X" re-reads its old history in those stretches. |
 | Log | `log[YYYY-MM-DD][habitId] = count` |
 | Task | `{id, name, icon, date, repeat: none\|day\|week\|month\|year, dates?[], doneOn:{YYYY-MM-DD:true}}`. If `dates` exists the task occurs on those dates only. Month and year repeats clamp to the month's last day. |
 | taskLinks | `{foldedTaskName: representativeFoldedName}`. Manual merge/split of task groups (self-link = kept alone). |
@@ -67,10 +71,11 @@ Script load order in `index.html`: exceljs, scoring, native, report, report-expo
 
 | Area | Behaviour |
 |---|---|
-| Today | Habit rows with count buttons, drag to reorder by long-press. Weekly and monthly habits get a soft yellow (weekly) or red (monthly) highlight and a small seal on their reminder day. Under each row a tab shows Week / Month / Year scores as `last › projected`. |
-| Tasks | Below habits on Today. Glass capsule, rhombus tick on the right, drag to reorder. Overdue one-off tasks stay visible until done. Editor: modes "One day" or "Several days" (chips of dates added by hand), repeat Never / Daily / Weekly / Monthly / Yearly. |
+| Today | "Every X" habits read `0/1 · every 3 weeks` (owner rejected a "days left" line: do not add one). Colour follows the unit (days green, weeks yellow, months red). Habit rows with count buttons, drag to reorder by long-press. Weekly and monthly habits get a soft yellow (weekly) or red (monthly) highlight and a small seal on their reminder day. Under each row a tab shows Week / Month / Year scores as `last › projected`. |
+| Tasks | Below habits on Today. Glass capsule, rhombus tick on the right, drag to reorder. Overdue one-off tasks stay visible until done. Editor: modes "One day" or "Several days"; a strip of today + 6 days (tap to pick, or to add/remove in Several days) and a date field below for anything further; no today/tomorrow chips, no past days in the strip; repeat Never / Daily / Weekly / Monthly / Yearly. |
+| Editors | Icon area keeps a fixed height and scrolls through themes; small magnifier beside "Icon" searches English words. Habit "How often?" = Daily / Weekly / Monthly / Every…, the last opening two scroll wheels (number, days/weeks/months). |
 | Add menu | The floating + opens a menu: new habit or new task. |
-| Calendar (small) | Opened by tapping the moon map on Today. Habit reminder days are tiny dots on TOP of the date number (yellow weekly, red monthly, cream last day of a deadline habit; one dot per habit). Tasks are pink-violet diamonds BELOW the number. Legend, a notice listing habits that have no reminder days (so they cannot appear), and an agenda for the selected day with "Add a task on this day" and "Today". Swipe sideways to change month. |
+| Calendar (small) | Opened by tapping the moon map on Today. Habit reminder days are tiny dots on TOP of the date number (yellow weekly, red monthly, cream last day of a deadline habit; one dot per habit). Tasks are pink-violet diamonds BELOW the number. Legend, a notice listing habits that have no reminder days (so they cannot appear), and an agenda for the selected day with "Add a task on this day" and "Today". Swipe sideways to change month: the month follows the finger slightly, then drifts and fades to the next (arrows and Today animate the same way). "Every X" habits with reminders show a dot on the first day of each stretch. |
 | Calendar (wide) | Tap the month capsule (shows "Open" / "Close"). Card widens and grows to full height; each day cell lists its tasks first, then habit lines. A small + on the selected day adds a task; tapping a task chip edits it. Animation is staged (fade out, grow the empty card, fade in) to stay smooth. |
 | Title capsule | Font size is `clamp(14px, 10vw - 19.5px, 24px)`, the largest that fits "September 2026" plus the "Close" tag at 360 to 430 px wide; the tag sits right after the month text. Do not shrink it without being asked. |
 | Progress | 4-column grid of round emoji tiles (the Today icons), "All" first, grade badge = last 60 finished days (black X on light chip if younger), ended habits faded. Header: Battles won pill + Reports and backup icon. Live search (anywhere in name, ignores capitals and accents) with a Tasks toggle. Tapping a tile opens a centred popup (calendar-style blur): Week / Month / Year tabs with last-period grade left and projected grade right, pager, bar chart and heat map (type colours: daily green, weekly yellow, monthly red, tasks purple, All cream; gold = maximum), stats, per-period Excel export, and a "Whole life" section. Ended habits show only Whole life. Tasks mode shows task groups (same meaning, English, offline); popup has done-vs-scheduled chart and heat map, no grades; long-press a group to merge or split. |
@@ -83,12 +88,15 @@ Script load order in `index.html`: exceljs, scoring, native, report, report-expo
 |---|---|
 | Does "days left" on deadline habits count today? | Asked once, never answered by the owner. Ask before changing. |
 | Real-phone check of the back gesture | Reported failing on build 28; fixed with the app plugin in 29. Owner has not confirmed yet. If it still exits the app, the plugin was not picked up: ask for a screenshot of the Actions run. |
+| "DUE TODAY" on "every X" habits | Shows on the first day of a stretch when reminders are on (same behaviour as the reminder day of weekly habits). Offered to remove; not answered. |
+| "Whole life" day count | Can read one day too many after midday ("2 days so far" on the first day). Older bug, not yet fixed. |
 | Ideas offered, not requested | Task notifications; tasks inside Excel reports; collapsible habit score tabs. |
 
 ## 7. Changelog (newest first)
 
 | Build | Change |
 |---|---|
+| 32 | Calendar month change animates (drift + fade). Themed, searchable, scrolling icon picker (258 icons). Task day strip (today + 6 days). "Every X days / weeks / months" habits with scroll wheels. Fixed: manual task group merges/splits were lost on app restart. |
 | 31 | Progress redesigned: grid with grades, live search, Tasks mode, popups, colour-by-type charts with gold maximum, task groups. Life page merged into the habit popup. Backup now includes `taskLinks`. |
 | 30 | Calendar title capsule: largest possible text that does not protrude, "Open"/"Close" tag directly beside the month (no gap). Added this HANDOFF file, also attached to every GitHub release. |
 | 29 | Smoother small to wide calendar animation, tag clipped inside capsule, Android back button via `@capacitor/app` (needs package.json + package-lock.json). |

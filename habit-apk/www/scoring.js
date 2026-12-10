@@ -30,6 +30,61 @@ const Scoring = (() => {
 
   const gradeFor = (pct) => THRESHOLDS.find(([, min]) => pct >= min)[0];
 
+  /* ---------------- "every X days / weeks / months" habits ----------------
+     freq = the unit ("day" | "week" | "month"), every = X (2 or more), anchor = first day of the first stretch.
+     Each stretch of X units needs `target` completions. Stretches run back to back. */
+  const isCycle = (h) => h.every > 1;
+  const isDaily = (h) => h.freq === "day" && !isCycle(h);
+  /** Too long to judge inside one week. */
+  const skipsWeek = (h) => isCycle(h) ? h.freq !== "day" || h.every > 7 : h.freq === "month";
+  const everyText = (h) => `every ${h.every} ${h.freq}s`;
+  const addMonths = (d, n) => {                                  // clamps to the month's last day
+    const first = new Date(d.getFullYear(), d.getMonth() + n, 1);
+    return new Date(first.getFullYear(), first.getMonth(), Math.min(d.getDate(), daysInMonth(first.getFullYear(), first.getMonth())));
+  };
+  /** [first, last] day of the stretch that contains `date`. */
+  function roundAt(h, date) {
+    const a = parse(h.anchor || h.created), d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    if (h.freq === "month") {
+      let k = Math.floor(((d.getFullYear() - a.getFullYear()) * 12 + d.getMonth() - a.getMonth()) / h.every);
+      while (addMonths(a, k * h.every) > d) k--;
+      while (addMonths(a, (k + 1) * h.every) <= d) k++;
+      return [addMonths(a, k * h.every), addDays(addMonths(a, (k + 1) * h.every), -1)];
+    }
+    const len = h.every * (h.freq === "week" ? 7 : 1);
+    const k = Math.floor(Math.round((d - a) / 864e5) / len);
+    return [addDays(a, k * len), addDays(a, k * len + len - 1)];
+  }
+  /** The stretch around `date`, cut short by the habit's end date. */
+  function liveRound(h, date) {
+    const [s, e] = roundAt(h, date);
+    const dl = h.deadline ? parse(h.deadline) : null;
+    return [s, dl && dl < e && dl >= s ? dl : e];
+  }
+  const countRange = (h, log, s, e) => {
+    let n = 0;
+    for (let d = new Date(s); d <= e; d = addDays(d, 1)) n += (log[ymd(d)] || {})[h.id] || 0;
+    return n;
+  };
+  const tenth = (n) => Math.round(n * 10) / 10;
+
+  /** {expected, done} over [s,e]. `asOf` = the last finished day.
+   *  For "every X" habits each stretch's result is spread evenly over its days, so a week, month or year that
+   *  cuts a stretch in two scores it fairly. A stretch that is still running counts only once its goal is met. */
+  function tally(h, log, s, e, asOf) {
+    if (!isCycle(h)) return { expected: expected(h, s, e), done: done(h, log, s, e) };
+    let exp = 0, dn = 0;
+    for (let d = new Date(s); d <= e;) {
+      const [rs, re] = liveRound(h, d);
+      const last = re < e ? re : e;
+      const days = diffDays(d, last), len = diffDays(rs, re);
+      const got = Math.min(h.target, countRange(h, log, rs, re));
+      if (re <= asOf || got >= h.target) { exp += h.target * days / len; dn += got * days / len; }
+      d = addDays(last, 1);
+    }
+    return { expected: exp, done: dn };
+  }
+
   /** Clip [start,end] to the days the habit has existed and that are not in the future. */
   function activeRange(habit, start, end, today) {
     const created = habit.created ? parse(habit.created) : start;
@@ -44,6 +99,11 @@ const Scoring = (() => {
   /** Expected number of completions for a habit over [s,e] (already clipped). */
   function expected(habit, s, e) {
     const n = diffDays(s, e);
+    if (isCycle(habit)) {
+      let sum = 0;
+      for (let d = new Date(s); d <= e; d = addDays(d, 1)) { const [rs, re] = liveRound(habit, d); sum += habit.target / diffDays(rs, re); }
+      return sum;
+    }
     if (habit.freq === "day") return habit.target * n;
     if (habit.freq === "week") return habit.target * (n / 7);
     // month: pro-rate month by month so a full month == target exactly
@@ -59,7 +119,7 @@ const Scoring = (() => {
     let total = 0;
     for (let d = new Date(s); d <= e; d = addDays(d, 1)) {
       const c = (log[ymd(d)] || {})[habit.id] || 0;
-      total += habit.freq === "day" ? Math.min(c, habit.target) : c;
+      total += isDaily(habit) ? Math.min(c, habit.target) : c;
     }
     return total;
   }
@@ -72,16 +132,16 @@ const Scoring = (() => {
   function buildReport(habits, log, kind, start, end, today) {
     const rows = [];
     for (const h of habits) {
-      if (kind === "week" && h.freq === "month") {
-        rows.push({ habit: h, skipped: true });
+      if (kind === "week" && skipsWeek(h)) {
+        rows.push({ habit: h, skipped: true, why: "long" });
         continue;
       }
       const r = activeRange(h, start, end, today);
       if (!r) { rows.push({ habit: h, skipped: true }); continue; }
-      const exp = expected(h, r[0], r[1]);
-      const dn = done(h, log, r[0], r[1]);
-      const pct = exp > 0 ? Math.min(100, (dn / exp) * 100) : 100;
-      rows.push({ habit: h, expected: exp, done: dn, pct, grade: gradeFor(pct) });
+      const t = tally(h, log, r[0], r[1], today);
+      if (isCycle(h) && t.expected <= 0) { rows.push({ habit: h, skipped: true, why: "open" }); continue; }
+      const pct = t.expected > 0 ? Math.min(100, (t.done / t.expected) * 100) : 100;
+      rows.push({ habit: h, expected: t.expected, done: isCycle(h) ? tenth(t.done) : t.done, pct, grade: gradeFor(pct) });
     }
     const scored = rows.filter((r) => !r.skipped);
     const avg = scored.length ? scored.reduce((a, r) => a + r.pct, 0) / scored.length : null;
@@ -97,7 +157,7 @@ const Scoring = (() => {
     for (const h of habits) {
       if (h.created && h.created > key) continue;
       const c = rec[h.id] || 0;
-      if (h.freq === "day") { due += h.target; done += Math.min(c, h.target); }
+      if (isDaily(h)) { due += h.target; done += Math.min(c, h.target); }
       else if (c > 0) { due += c; done += c; }
     }
     return { due, done, score: due > 0 ? done / due : null };
@@ -107,6 +167,14 @@ const Scoring = (() => {
    *  The current, still-open period never breaks a streak: it only adds to it once it is met. */
   function streak(habit, log, today) {
     const created = habit.created ? parse(habit.created) : today;
+    if (isCycle(habit)) {
+      const met = [];
+      for (let d = roundAt(habit, created)[0]; d <= today; d = addDays(roundAt(habit, d)[1], 1)) {
+        const [s, e] = roundAt(habit, d);
+        met.push(countRange(habit, log, s, e < today ? e : today) >= habit.target);
+      }
+      return { ...runs(met), unit: "time" };
+    }
     const unit = habit.freq === "day" ? "day" : habit.freq === "week" ? "week" : "month";
     const periods = [];
     if (unit === "day") for (let d = created; d <= today; d = addDays(d, 1)) periods.push([d, d]);
@@ -117,12 +185,15 @@ const Scoring = (() => {
       for (let d = new Date(s); d <= e && d <= today; d = addDays(d, 1)) n += (log[ymd(d)] || {})[habit.id] || 0;
       return n >= habit.target;
     });
+    return { ...runs(met), unit };
+  }
+  function runs(met) {
     let best = 0, run = 0;
     for (const m of met) { run = m ? run + 1 : 0; best = Math.max(best, run); }
     let cur = 0, i = met.length - 1;
     if (i >= 0 && !met[i]) i--;                      // current period still open
     for (; i >= 0 && met[i]; i--) cur++;
-    return { cur, best, unit };
+    return { cur, best };
   }
 
   /** Periods that have at least started, newest first. `from` = first day of data. */
@@ -148,7 +219,7 @@ const Scoring = (() => {
     if (h.created && h.created > key) return { due: 0, done: 0, score: null, count: 0 };
     if (h.deadline && h.deadline < key) return { due: 0, done: 0, score: null, count: 0 };
     const c = (log[key] || {})[h.id] || 0;
-    if (h.freq === "day") { const d = Math.min(c, h.target); return { due: h.target, done: d, score: d / h.target, count: c }; }
+    if (isDaily(h)) { const d = Math.min(c, h.target); return { due: h.target, done: d, score: d / h.target, count: c }; }
     return c > 0 ? { due: c, done: c, score: 1, count: c } : { due: 0, done: 0, score: null, count: 0 };
   }
 
@@ -162,15 +233,15 @@ const Scoring = (() => {
     const yesterday = addDays(now, -1);
     const pcts = [];
     for (const h of habits) {
-      if (kind === "week" && h.freq === "month") continue;
+      if (kind === "week" && skipsWeek(h)) continue;
       const full = activeRange(h, start, end, end);                 // the whole period (within the habit's life)
       if (!full) continue;
       const T = expected(h, full[0], full[1]);
       if (T <= 0) continue;
       const past = activeRange(h, start, end, yesterday);           // finished days only
-      const E = past ? expected(h, past[0], past[1]) : 0;
-      const D = past ? done(h, log, past[0], past[1]) : 0;
-      const P = PRIOR_DAYS[kind] * (h.freq === "day" ? 1 : 2) * (T / diffDays(full[0], full[1]));
+      const got = past ? tally(h, log, past[0], past[1], yesterday) : { expected: 0, done: 0 };
+      const E = got.expected, D = got.done;
+      const P = PRIOR_DAYS[kind] * (isDaily(h) ? 1 : 2) * (T / diffDays(full[0], full[1]));
       const rate = (D + P) / (E + P);                               // 1 (perfect) when nothing has happened yet
       pcts.push(Math.min(100, ((D + rate * (T - E)) / T) * 100));
     }
@@ -186,7 +257,8 @@ const Scoring = (() => {
     const start = h.created ? parse(h.created) : yesterday;
     const r = activeRange(h, start, h.deadline ? parse(h.deadline) : yesterday, yesterday);
     if (!r) return null;
-    const exp = expected(h, r[0], r[1]), dn = done(h, log, r[0], r[1]);
+    const { expected: exp, done: dn } = tally(h, log, r[0], r[1], yesterday);
+    if (isCycle(h) && exp <= 0) return null;
     const pct = exp > 0 ? Math.min(100, (dn / exp) * 100) : 100;
     return { s: r[0], e: r[1], expected: exp, done: dn, pct, grade: gradeFor(pct), days: diffDays(r[0], r[1]) };
   }
@@ -194,13 +266,13 @@ const Scoring = (() => {
   /** Consistency over time, in day / week / month buckets chosen to suit how long the habit ran. */
   function lifeSeries(h, log, s, e) {
     const span = diffDays(s, e);
-    const unit = h.freq === "month" ? "month" : (h.freq === "day" && span <= 21) ? "day" : span <= 200 ? "week" : "month";
+    const unit = skipsWeek(h) ? "month" : isDaily(h) && span <= 21 ? "day" : span <= 200 ? "week" : "month";
     const buckets = [];
     let cumDone = 0, cumExp = 0, d = new Date(s);
     while (d <= e) {
       let be = unit === "day" ? d : unit === "week" ? addDays(weekStart(d), 6) : monthRange(d)[1];
       if (be > e) be = e;
-      const exp = expected(h, d, be), dn = done(h, log, d, be);
+      const { expected: exp, done: dn } = tally(h, log, d, be, e);
       cumDone += dn; cumExp += exp;
       buckets.push({ s: new Date(d), e: new Date(be), expected: exp, done: dn,
         pct: exp > 0 ? Math.min(100, (dn / exp) * 100) : null, cum: cumExp > 0 ? Math.min(100, (cumDone / cumExp) * 100) : null });
@@ -223,7 +295,7 @@ const Scoring = (() => {
       if (!lastKey || key > lastKey) lastKey = key;
       const wk = ymd(weekStart(parse(key)));
       weeks[wk] = (weeks[wk] || 0) + c;
-      if (h.freq === "day" && c >= h.target) perfectDays++;
+      if (isDaily(h) && c >= h.target) perfectDays++;
     }
     const days = Math.max(1, diffDays(start, last));
     return {
@@ -236,7 +308,7 @@ const Scoring = (() => {
 
   const api = { GRADES, pad, ymd, parse, addDays, daysInMonth, isLeap, dayOfYear, diffDays, weekStart, weekRange,
     monthRange, yearRange, isoWeek, gradeFor, activeRange, expected, done, buildReport, listPeriods, streak, dayHeat,
-    habitHeat, projectPeriod, lifeReport, lifeSeries, lifeStats };
+    habitHeat, isCycle, isDaily, skipsWeek, everyText, addMonths, roundAt, tally, projectPeriod, lifeReport, lifeSeries, lifeStats };
   if (typeof module !== "undefined") module.exports = api;
   return api;
 })();

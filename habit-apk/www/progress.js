@@ -275,7 +275,7 @@ function openHabitPop(id) {
   $("pop-task").hidden = true;
   if (h) {
     const f = FREQ[h.freq], st = habitStatus(h, now);
-    pgPopHead(esc(h.icon), f.color, h.name, `${h.target} time${h.target === 1 ? "" : "s"} a ${f.label}` + (st === "Ongoing" ? "" : "  ·  " + st), false);
+    pgPopHead(esc(h.icon), f.color, h.name, `${h.target} time${h.target === 1 ? "" : "s"} ${S.isCycle(h) ? S.everyText(h) : "a " + f.label}` + (st === "Ongoing" ? "" : "  ·  " + st), false);
   } else {
     pgPopHead(PG_INF, "#efe6c6", "All habits", `${state.habits.length} habit${state.habits.length === 1 ? "" : "s"} together`, false);
   }

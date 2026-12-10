@@ -145,17 +145,26 @@
       <input id="f-name" type="text" maxlength="30" placeholder="e.g. Stretching" autocomplete="off">
     </label>
 
-    <div class="field">Icon</div>
-    <div id="f-icons" class="icons"></div>
+    <div class="ihead">
+      <span>Icon</span>
+      <button id="f-iglass" class="iglass" type="button" aria-label="Search icons"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+      <div id="f-ipill" class="ipill" hidden><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="f-iq" type="search" placeholder="Search in English" autocomplete="off" autocapitalize="off" aria-label="Search icons"><button id="f-iclose" type="button" aria-label="Close search">×</button></div>
+    </div>
+    <div id="f-icons" class="ibox"></div>
 
     <div class="field">How often?</div>
     <div class="seg" id="f-freq">
       <button data-freq="day" class="on">Daily</button>
       <button data-freq="week">Weekly</button>
       <button data-freq="month">Monthly</button>
+      <button data-freq="every">Every…</button>
+    </div>
+    <div id="f-wheels" class="wheels" hidden>
+      <div id="f-wn" class="wheel" role="listbox" aria-label="How many"></div>
+      <div id="f-wu" class="wheel" role="listbox" aria-label="Days, weeks or months"></div>
     </div>
 
-    <label>Times per <span id="f-period">day</span>
+    <label><span id="f-period">Times per day</span>
       <div class="stepper">
         <button id="f-minus" type="button">−</button>
         <output id="f-target">1</output>
@@ -170,7 +179,7 @@
     </div>
     <div id="f-notif-box" hidden>
       <div class="field" id="n-label">Notifications per day</div>
-      <div class="stepper">
+      <div class="stepper" id="n-stepper">
         <button id="n-minus" type="button">−</button>
         <output id="n-count">1</output>
         <button id="n-plus" type="button">+</button>
@@ -216,15 +225,21 @@
     <label>Task
       <input id="t-name" type="text" maxlength="40" placeholder="e.g. Submit the form" autocomplete="off">
     </label>
-    <div class="field">Icon</div>
-    <div id="t-icons" class="icons"></div>
+    <div class="ihead">
+      <span>Icon</span>
+      <button id="t-iglass" class="iglass" type="button" aria-label="Search icons"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+      <div id="t-ipill" class="ipill" hidden><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="t-iq" type="search" placeholder="Search in English" autocomplete="off" autocapitalize="off" aria-label="Search icons"><button id="t-iclose" type="button" aria-label="Close search">×</button></div>
+    </div>
+    <div id="t-icons" class="ibox"></div>
     <div class="field">When</div>
     <div class="seg" id="t-mode">
       <button data-m="one" class="on">One day</button>
       <button data-m="many">Several days</button>
     </div>
-    <label><span id="t-daylabel">Day</span>
-      <input id="t-date" type="date">
+    <div class="field" id="t-daylabel">Day</div>
+    <div id="t-week" class="wkstrip"></div>
+    <label class="datefield"><span id="t-datetext"></span><span aria-hidden="true">📅</span>
+      <input id="t-date" type="date" aria-label="Pick another date">
     </label>
     <div id="t-one">
       <div class="field" style="margin-top:12px">Repeat</div>
@@ -261,7 +276,7 @@
     </div>
     <div class="caldow"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
     <div id="cal-grid" class="calgrid"></div>
-    <div class="callegend"><i class="dy"></i>Weekly <i class="dr"></i>Monthly <i class="de"></i>Last day <i class="dt"></i>Task</div>
+    <div class="callegend"><span id="cal-lg-days" hidden><i class="dg"></i>Days</span> <i class="dy"></i>Weekly <i class="dr"></i>Monthly <i class="de"></i>Last day <i class="dt"></i>Task</div>
     <div id="cal-note" class="calnote" hidden></div>
     <div id="cal-agenda" class="calagenda"></div>
   </div>
@@ -345,6 +360,8 @@
 <script src="report.js"></script>
 <script src="report-export.js"></script>
 <script src="notify.js"></script>
+<script src="icons.js"></script>
+<script src="wheels.js"></script>
 <script src="app.js"></script>
 <script src="scores.js"></script>
 <script src="life.js"></script>

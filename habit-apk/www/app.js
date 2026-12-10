@@ -6,7 +6,7 @@ const FREQ = {
   month: { color: "#ff6370", label: "month", word: "Monthly", hint: "Red: something you do a few times a month, like a long stretching session." },
 };
 const LIMITS = { day: [1, 10], week: [1, 6], month: [1, 15] };
-const ICONS = ["📚","💪","🧘","🪥","🏃","💧","🥗","😴","🧹","💊","✍️","🎸","🧠","🚶","🧴","🌅","💻","🎯","🙏","☕","🛏️"];
+const DEFAULT_ICON = "📚";
 
 const KEY = "habit-tracker.v1";
 const state = load();
@@ -14,7 +14,7 @@ const state = load();
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && Array.isArray(s.habits)) return { habits: s.habits, log: s.log || {}, archive: Array.isArray(s.archive) ? s.archive : [], tasks: Array.isArray(s.tasks) ? s.tasks : [] };
+    if (s && Array.isArray(s.habits)) return { habits: s.habits, log: s.log || {}, archive: Array.isArray(s.archive) ? s.archive : [], tasks: Array.isArray(s.tasks) ? s.tasks : [], taskLinks: s.taskLinks && typeof s.taskLinks === "object" ? s.taskLinks : {} };
   } catch (e) {}
   const t = S.ymd(new Date());
   return {
@@ -72,6 +72,7 @@ function toast(msg) {
 
 /* ---------- periods & counts ---------- */
 function periodRange(h, today) {
+  if (S.isCycle(h)) return S.roundAt(h, today);
   if (h.freq === "day") return [today, today];
   return h.freq === "week" ? S.weekRange(today) : S.monthRange(today);
 }
@@ -89,7 +90,10 @@ function adjust(h, delta, today) {
   };
   const tk = S.ymd(today);
   if (delta > 0) {
-    if (h.created && h.created > tk) h.created = tk;     // checked off for a day before it was added
+    if (h.created && h.created > tk) {                    // checked off for a day before it was added
+      if (h.anchor === h.created) h.anchor = tk;
+      h.created = tk;
+    }
     set(tk, ((state.log[tk] || {})[h.id] || 0) + 1);
   } else {
     // remove the most recent check inside the current period
@@ -103,7 +107,7 @@ function adjust(h, delta, today) {
 
 /* ---------- year map ---------- */
 function dayScore(dateStr, today) {
-  const daily = state.habits.filter((h) => h.freq === "day" && h.created <= dateStr);
+  const daily = state.habits.filter((h) => S.isDaily(h) && h.created <= dateStr);
   if (!daily.length) return 0;
   let got = 0, want = 0;
   for (const h of daily) {
@@ -145,7 +149,9 @@ function renderDate(today) {
 /* ---------- habit list ---------- */
 /** A weekly / monthly habit whose reminder falls on this day. */
 function dueToday(h, day) {
-  if (h.freq === "day" || !h.notify || !h.notify.on) return false;
+  if (!h.notify || !h.notify.on) return false;
+  if (S.isCycle(h)) return S.ymd(S.roundAt(h, day)[0]) === S.ymd(day);
+  if (h.freq === "day") return false;
   return (h.notify.items || []).some((x) => x.wd === day.getDay() &&
     (h.freq === "week" || Notify.nthWeekday(day.getFullYear(), day.getMonth(), x.wd, x.nth).getDate() === day.getDate()));
 }
@@ -168,7 +174,7 @@ function renderHabits(today) {
     main.className = "main";
     main.innerHTML = `<span class="badge">${h.icon}</span>
       <span class="info"><div class="name"></div>
-      <div class="sub">${Math.min(count, h.target)}/${h.target} ${h.freq === "day" ? "today" : "this " + f.label}</div>
+      <div class="sub">${Math.min(count, h.target)}/${h.target} ${S.isCycle(h) ? "· " + S.everyText(h) : h.freq === "day" ? "today" : "this " + f.label}</div>
       ${left === null ? "" : `<div class="cd${left <= 0 ? " last" : ""}">${leftText(left)}</div>`}</span>`;
     main.querySelector(".name").textContent = h.name;
     main.onclick = () => { if (suppressClick) { suppressClick = false; return; } openDetail(h); };

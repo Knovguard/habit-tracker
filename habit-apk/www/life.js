@@ -61,15 +61,15 @@ function lifeHtml(h) {
   const last = h.deadline ? S.parse(h.deadline) : now;
   const shown = last > now ? now : last;
   const st = S.lifeStats(h, state.log, now);
-  let html = `<h4 class="lifehead">Whole life · ${h.target}× per ${f.label} · ${habitStatus(h, now)}</h4>`;
+  let html = `<h4 class="lifehead">Whole life · ${h.target}× ${S.isCycle(h) ? S.everyText(h) : "per " + f.label} · ${habitStatus(h, now)}</h4>`;
   html += `<div class="lifecard"><div class="lgrade" style="--g:${r ? GCOL[r.grade] : "#55608f"}">${r ? r.grade : "–"}</div>
     <div class="lt"><b>${r ? Math.round(r.pct) + "% consistency" : "No finished day yet"}</b>
     <span>${fmtD(start, true)} – ${h.deadline ? fmtD(last, true) : "now"}</span>
-    <span>${S.diffDays(start, last)} day${S.diffDays(start, last) === 1 ? "" : "s"}${h.deadline ? "" : " so far"}${r ? ` · ${r.done} of ${r.expected} done` : ""}</span></div></div>`;
+    <span>${S.diffDays(start, last)} day${S.diffDays(start, last) === 1 ? "" : "s"}${h.deadline ? "" : " so far"}${r ? ` · ${Math.round(r.done * 10) / 10} of ${Math.round(r.expected * 10) / 10} done` : ""}</span></div></div>`;
   const stat = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
-  const unit = st.streak.unit === "day" ? "day" : st.streak.unit === "week" ? "wk" : "mo";
-  html += `<div class="stats">${stat(st.battles, "Battles won")}${stat(st.activeDays, "Days active")}${stat(st.streak.best + " " + unit, "Best streak")}
-    ${stat(st.bestWeek, "Best week")}${stat(st.perWeek.toFixed(1), "Per week")}${stat(h.freq === "day" ? st.perfectDays : (st.lastKey ? fmtD(S.parse(st.lastKey)) : "–"), h.freq === "day" ? "Perfect days" : "Last done")}</div>`;
+  const unit = { day: "day", week: "wk", month: "mo", time: "×" }[st.streak.unit];
+  html += `<div class="stats">${stat(st.battles, "Battles won")}${stat(st.activeDays, "Days active")}${stat(st.streak.best + (unit === "×" ? "" : " ") + unit, "Best streak")}
+    ${stat(st.bestWeek, "Best week")}${stat(st.perWeek.toFixed(1), "Per week")}${stat(S.isDaily(h) ? st.perfectDays : (st.lastKey ? fmtD(S.parse(st.lastKey)) : "–"), S.isDaily(h) ? "Perfect days" : "Last done")}</div>`;
   const first = r ? r.s : start;
   if (r && S.diffDays(first, r.e) >= 1) {
     html += `<div class="pbox lifeblock">${lifeChart(S.lifeSeries(h, state.log, first, r.e), f.color)}</div>`;
@@ -83,6 +83,6 @@ $("pop-life").addEventListener("click", (ev) => {
   document.querySelectorAll("#pop-life .sel").forEach((x) => x.classList.remove("sel"));
   t.classList.add("sel");
   const hh = S.habitHeat(lifeHabit, state.log, t.dataset.d), d = S.parse(t.dataset.d);
-  const txt = hh.due === 0 && !hh.count ? "Nothing logged" : lifeHabit.freq === "day" ? `${hh.done} of ${hh.due} done` : `${hh.count}× done`;
+  const txt = hh.due === 0 && !hh.count ? "Nothing logged" : S.isDaily(lifeHabit) ? `${hh.done} of ${hh.due} done` : `${hh.count}× done`;
   $("l-readout").textContent = `${DOW3[(d.getDay() + 6) % 7]} ${fmtD(d)} · ${txt}`;
 });

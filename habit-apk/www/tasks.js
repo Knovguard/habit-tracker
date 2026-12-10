@@ -1,6 +1,6 @@
 /* Tasks (one-off or repeating things to do, shown on Today under the habits) + the calendar overlay.
    state.tasks = [{ id, name, icon, date: "YYYY-MM-DD", repeat: "none"|"day"|"week"|"month", doneOn: { "YYYY-MM-DD": true } }] */
-const TASK_ICONS = ["📄","📞","✉️","🛒","💳","🧾","🔧","📅","🎓","🚗","🏥","🎁","📦","🧺","🖨️","💡","🏦","🧪","📝","🔑","✈️"];
+const TASK_ICON = "📄";
 const TASK_REPEATS = ["none", "day", "week", "month", "year"];
 const REPEAT_TEXT = { day: "every day", week: "every week", month: "every month", year: "every year" };
 const D_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -28,7 +28,7 @@ function cleanTasks(list) {
     .filter((t) => t && typeof t.id === "string" && t.id && typeof t.name === "string" && t.name.trim() && D_RE.test(t.date))
     .map((t) => ({
       id: t.id, name: t.name.trim().slice(0, 40),
-      icon: typeof t.icon === "string" && t.icon ? t.icon : TASK_ICONS[0],
+      icon: typeof t.icon === "string" && t.icon ? t.icon : TASK_ICON,
       date: t.date, repeat: TASK_REPEATS.includes(t.repeat) ? t.repeat : "none",
       ...(Array.isArray(t.dates) && t.dates.filter((k) => D_RE.test(k)).length ? { dates: [...new Set(t.dates.filter((k) => D_RE.test(k)))].sort().slice(0, 400), repeat: "none" } : {}),
       doneOn: Object.fromEntries(Object.keys(t.doneOn && typeof t.doneOn === "object" ? t.doneOn : {}).filter((k) => D_RE.test(k)).map((k) => [k, true])),
@@ -83,20 +83,46 @@ function renderTasks(day) {
 
 /* ---------- task editor ---------- */
 let editingTask = null;
-const tform = { icon: TASK_ICONS[0], repeat: "none", mode: "one", dates: [] };
-function buildTaskIcons() {
-  const box = $("t-icons");
-  box.innerHTML = "";
-  for (const ic of TASK_ICONS) {
-    const b = document.createElement("button");
-    b.type = "button"; b.textContent = ic; b.className = ic === tform.icon ? "on" : "";
-    b.onclick = () => { tform.icon = ic; buildTaskIcons(); };
-    box.appendChild(b);
-  }
+const tform = { icon: TASK_ICON, repeat: "none", mode: "one", dates: [], picked: false };
+const taskIcons = makeIconPicker("t", "task", (ic) => { tform.icon = ic; });
+/** Today and the next six days. */
+function drawWeek() {
+  const now = new Date(), many = tform.mode === "many";
+  $("t-week").innerHTML = Array.from({ length: 7 }, (_, i) => {
+    const d = S.addDays(now, i), k = S.ymd(d);
+    const on = many ? tform.dates.includes(k) : $("t-date").value === k;
+    return `<button type="button" data-day="${k}" class="${on ? "on" : ""}" aria-pressed="${on}">${i ? WDN[d.getDay()] : "Today"}<small>${d.getDate()}</small></button>`;
+  }).join("");
 }
 const ordinal = (n) => n + ([, "st", "nd", "rd"][n % 10 > 3 || [11, 12, 13].includes(n) ? 0 : n % 10] || "th");
 function syncTaskForm() {
-  document.querySelectorAll("#t-mode button").forEach((b) => (b.onclick = () => { tform.mode = b.dataset.m; syncTaskForm(); }));
+  document.querySelectorAll("#t-repeat button").forEach((b) => b.classList.toggle("on", b.dataset.r === tform.repeat));
+  document.querySelectorAll("#t-mode button").forEach((b) => b.classList.toggle("on", b.dataset.m === tform.mode));
+  const many = tform.mode === "many";
+  $("t-one").hidden = many; $("t-many").hidden = !many;
+  $("t-daylabel").textContent = many ? "Tap days to add or remove them" : "Day";
+  drawWeek();
+  const v = $("t-date").value, x = D_RE.test(v) ? S.parse(v) : null;
+  $("t-datetext").textContent = x ? `${WDN[x.getDay()]} ${x.getDate()} ${MNAMES[x.getMonth()]}${x.getFullYear() === new Date().getFullYear() ? "" : " " + x.getFullYear()}` : "Pick a date";
+  const d = $("t-date").value ? S.parse($("t-date").value) : null;
+  $("t-hint").textContent = many ? (tform.dates.length ? "" : "Add as many days as you like. The task shows up on each of them.")
+    : !d ? "" : tform.repeat === "week" ? `Comes back every ${["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][d.getDay()]}.`
+    : tform.repeat === "month" ? `Comes back on the ${ordinal(d.getDate())} of every month.`
+    : tform.repeat === "year" ? `Comes back every year on ${d.getDate()} ${MNAMES[d.getMonth()]}.`
+    : tform.repeat === "day" ? "Shows up on Today every day from that day on." : "";
+  $("t-chips").innerHTML = tform.dates.map((k) => { const x = S.parse(k); return `<span class="dchip">${DOW3[(x.getDay() + 6) % 7]} ${x.getDate()} ${MON3[x.getMonth()]} ${x.getFullYear()}<button type="button" data-rm="${k}" aria-label="Remove ${k}">×</button></span>`; }).join("");
+}
+document.querySelectorAll("#t-mode button").forEach((b) => (b.onclick = () => { tform.mode = b.dataset.m; syncTaskForm(); }));
+$("t-week").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-day]");
+  if (!b) return;
+  const k = b.dataset.day;
+  if (tform.mode === "many") {
+    tform.dates = tform.dates.includes(k) ? tform.dates.filter((x) => x !== k) : tform.dates.concat(k).sort();
+    tform.picked = false;
+  } else $("t-date").value = k;
+  syncTaskForm();
+});
 $("t-adddate").onclick = () => {
   const v = $("t-date").value;
   if (!D_RE.test(v)) { toast("Pick a day first"); return; }
@@ -107,37 +133,28 @@ $("t-chips").addEventListener("click", (e) => {
   const b = e.target.closest("[data-rm]");
   if (b) { tform.dates = tform.dates.filter((k) => k !== b.dataset.rm); syncTaskForm(); }
 });
-document.querySelectorAll("#t-repeat button").forEach((b) => b.classList.toggle("on", b.dataset.r === tform.repeat));
-  document.querySelectorAll("#t-mode button").forEach((b) => b.classList.toggle("on", b.dataset.m === tform.mode));
-  const many = tform.mode === "many";
-  $("t-one").hidden = many; $("t-many").hidden = !many;
-  $("t-daylabel").textContent = many ? "Pick a day, then add it" : "Day";
-  const d = $("t-date").value ? S.parse($("t-date").value) : null;
-  $("t-hint").textContent = many ? (tform.dates.length ? "" : "Add as many days as you like. The task shows up on each of them.")
-    : !d ? "" : tform.repeat === "week" ? `Comes back every ${["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][d.getDay()]}.`
-    : tform.repeat === "month" ? `Comes back on the ${ordinal(d.getDate())} of every month.`
-    : tform.repeat === "year" ? `Comes back every year on ${d.getDate()} ${MNAMES[d.getMonth()]}.`
-    : tform.repeat === "day" ? "Shows up on Today every day from that day on." : "";
-  $("t-chips").innerHTML = tform.dates.map((k) => { const x = S.parse(k); return `<span class="dchip">${DOW3[(x.getDay() + 6) % 7]} ${x.getDate()} ${MON3[x.getMonth()]} ${x.getFullYear()}<button type="button" data-rm="${k}" aria-label="Remove ${k}">×</button></span>`; }).join("");
-}
+$("t-date").addEventListener("click", () => { try { $("t-date").showPicker(); } catch (e) {} });
 function openTask(t, dateKey) {
   editingTask = t || null;
   $("t-title").textContent = t ? "Edit task" : "New task";
   $("t-name").value = t ? t.name : "";
-  tform.icon = t ? t.icon : TASK_ICONS[0];
+  tform.icon = t ? t.icon : TASK_ICON;
   tform.repeat = t ? t.repeat || "none" : "none";
   tform.dates = t && t.dates ? t.dates.slice().sort() : [];
   tform.mode = tform.dates.length ? "many" : "one";
   $("t-date").value = t && !tform.dates.length ? t.date : (dateKey || S.ymd(new Date()));
   $("t-delete").hidden = !t;
-  buildTaskIcons(); syncTaskForm();
+  tform.picked = false;
+  syncTaskForm();
   $("tsheet").hidden = false;
+  taskIcons.open(tform.icon);
+  $("tsheet").querySelector(".sheet-card").scrollTop = 0;
   pushNav("tsheet", () => closeTask());
   if (!t) setTimeout(() => $("t-name").focus(), 50);
 }
 function closeTask() { $("tsheet").hidden = true; editingTask = null; dropNav("tsheet"); }
 document.querySelectorAll("#t-repeat button").forEach((b) => (b.onclick = () => { tform.repeat = b.dataset.r; syncTaskForm(); }));
-$("t-date").addEventListener("input", syncTaskForm);
+$("t-date").addEventListener("input", () => { tform.picked = true; syncTaskForm(); });
 $("t-cancel").onclick = closeTask;
 $("tsheet").addEventListener("click", (e) => { if (e.target.id === "tsheet") closeTask(); });
 $("t-save").onclick = () => {
@@ -145,7 +162,7 @@ $("t-save").onclick = () => {
   if (!name) { toast("Give your task a name"); $("t-name").focus(); return; }
   let data;
   if (tform.mode === "many") {
-    const pending = D_RE.test($("t-date").value) && !tform.dates.length ? [$("t-date").value] : [];   // a day picked but not added yet still counts if the list is empty
+    const pending = tform.picked && D_RE.test($("t-date").value) && !tform.dates.length ? [$("t-date").value] : [];   // a date picked but not added yet still counts if the list is empty
     const dates = [...new Set(tform.dates.concat(pending))].sort();
     if (!dates.length) { toast("Add at least one day"); return; }
     data = { name, icon: tform.icon, date: dates[0], dates, repeat: "none" };
@@ -171,24 +188,30 @@ function eventsOn(key) {
   for (const t of tasksOf()) if (taskOccurs(t, key)) out.push({ kind: "task", name: t.name, icon: t.icon, task: t, done: !!(t.doneOn || {})[key], sub: "Task" + (t.repeat !== "none" ? ` · ${REPEAT_TEXT[t.repeat]}` : "") });
   for (const h of state.habits) {
     if (h.deadline === key) out.push({ kind: "end", name: h.name, icon: h.icon, sub: "Last day of this habit" });
-    if (h.freq === "day" || !h.notify || !h.notify.on) continue;
+    if (S.isDaily(h) || !h.notify || !h.notify.on) continue;
     if (h.created && h.created > key) continue;
     if (h.deadline && h.deadline < key) continue;
+    if (S.isCycle(h)) {
+      const time = (h.notify.times || [])[0];
+      if (time && S.ymd(S.roundAt(h, d)[0]) === key) out.push({ kind: h.freq, name: h.name, icon: h.icon, time, sub: `Reminder, ${S.everyText(h)} · ${time}` });
+      continue;
+    }
     for (const x of Notify.cleanItems(h.notify.items, h.freq)) {
       if (x.wd !== d.getDay()) continue;
       if (h.freq === "month" && Notify.nthWeekday(d.getFullYear(), d.getMonth(), x.wd, x.nth).getDate() !== d.getDate()) continue;
       out.push({ kind: h.freq, name: h.name, icon: h.icon, time: x.time, sub: `${h.freq === "week" ? "Weekly" : "Monthly"} reminder · ${x.time}` });
     }
   }
-  const rank = { task: 0, week: 1, month: 2, end: 3 };
+  const rank = { task: 0, day: 1, week: 2, month: 3, end: 4 };
   return out.sort((a, b) => rank[a.kind] - rank[b.kind] || (a.time || "").localeCompare(b.time || ""));
 }
-const DOT = { task: "dt", week: "dy", month: "dr", end: "de" };
+const DOT = { task: "dt", day: "dg", week: "dy", month: "dr", end: "de" };
 
 let calWide = false;
 function drawCal() {
   const y = calMonth.getFullYear(), m = calMonth.getMonth(), todayKey = S.ymd(new Date());
   $("cal-month").textContent = `${MNAMES[m]} ${y}`;
+  $("cal-lg-days").hidden = !state.habits.some((h) => S.isCycle(h) && h.freq === "day" && Notify.count(h));
   $("cal-tag").textContent = calWide ? "Close" : "Open";
   if (calWide) { drawWide(y, m, todayKey); return; }
   $("cal-grid").className = "calgrid";
@@ -206,7 +229,7 @@ function drawCal() {
   }
   $("cal-grid").innerHTML = html;
   // weekly / monthly habits without reminder days have no day to show on: say so instead of leaving them out silently
-  const lost = state.habits.filter((h) => h.freq !== "day" && !(h.notify && h.notify.on && Notify.cleanItems(h.notify.items, h.freq).length));
+  const lost = state.habits.filter((h) => !S.isDaily(h) && !(Notify.count(h) && (S.isCycle(h) || Notify.cleanItems(h.notify.items, h.freq).length)));
   $("cal-note").hidden = !lost.length;
   $("cal-note").innerHTML = lost.length ? `Not on the calendar: <b>${lost.map((h) => esc(h.name)).join(", ")}</b>. ${lost.length === 1 ? "It has" : "They have"} no reminder days. Open ${lost.length === 1 ? "it" : "them"}, tap Edit and switch on Reminders to see ${lost.length === 1 ? "it" : "them"} here.` : "";
   const sd = S.parse(calSel), evs = eventsOn(calSel);
@@ -236,7 +259,11 @@ function drawWide(y, m, todayKey) {
   g.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
   g.innerHTML = html;
 }
-function goToday() { const n = new Date(); calMonth = new Date(n.getFullYear(), n.getMonth(), 1); calSel = S.ymd(n); drawCal(); }
+function goToday() {
+  const n = new Date(), target = new Date(n.getFullYear(), n.getMonth(), 1);
+  const change = () => { calMonth = target; calSel = S.ymd(n); drawCal(); };
+  if (+target === +calMonth) change(); else slideMonth(target > calMonth ? 1 : -1, change);
+}
 
 /** Widen / shrink the calendar. It stays centred. The text fades out, only the empty card changes size
  *  (cheap, so it stays smooth), then the new content fades in. */
@@ -269,11 +296,33 @@ async function setCalWide(on) {
   if (!on) panel.style.height = "";
   calBusy = false;
 }
-function shiftMonth(dir) {
-  calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + dir, 1);
-  const first = S.ymd(calMonth);
-  if (!calSel.startsWith(first.slice(0, 7))) calSel = first;
-  drawCal();
+/* Changing month: the old month drifts away and fades, the new one drifts in from the other side. */
+const CAL_DRIFT = 46;
+const calMoving = () => ["cal-grid", "cal-agenda", "cal-month"].map($);
+let calSliding = false;
+async function slideMonth(dir, change, from = { x: 0, o: 1 }) {
+  if (calSliding || calBusy) return;
+  calSliding = true;
+  const els = calMoving();
+  const run = (a, b, ms, easing) => Promise.all(els.map((el) => {
+    const frame = (p) => el.id === "cal-month" ? { opacity: p.o } : { transform: `translateX(${p.x}px)`, opacity: p.o };
+    return el.animate([frame(a), frame(b)], { duration: ms, easing, fill: "forwards" }).finished.catch(() => {});
+  }));
+  await run(from, { x: -dir * CAL_DRIFT, o: 0 }, 140, "ease-in");
+  change();
+  const arrive = run({ x: dir * CAL_DRIFT, o: 0 }, { x: 0, o: 1 }, 240, "cubic-bezier(.2,.8,.25,1)");
+  els.forEach((el) => { el.style.transform = ""; el.style.opacity = ""; });
+  await arrive;
+  els.forEach((el) => el.getAnimations().forEach((a) => { if (a.playState === "finished") a.cancel(); }));
+  calSliding = false;
+}
+function shiftMonth(dir, from) {
+  slideMonth(dir, () => {
+    calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + dir, 1);
+    const first = S.ymd(calMonth);
+    if (!calSel.startsWith(first.slice(0, 7))) calSel = first;
+    drawCal();
+  }, from);
 }
 function openCal() {
   calWide = false; $("cal").classList.remove("xl"); $("cal-panel").style.height = "";
@@ -316,14 +365,33 @@ $("cal-grid").addEventListener("click", (e) => {
   const b = e.target.closest("[data-k]");
   if (b && b.dataset.k !== calSel) { calSel = b.dataset.k; drawCal(); }
 });
-// swipe between months
+// swipe between months: the month follows the finger a little, then drifts out
 (() => {
-  let x0 = null;
+  let x0 = null, y0 = 0, side = false, at = { x: 0, o: 1 };
   const p = $("cal-panel");
-  p.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
-  p.addEventListener("touchend", (e) => {
-    if (x0 === null) return;
-    const dx = e.changedTouches[0].clientX - x0; x0 = null;
-    if (Math.abs(dx) > 60) shiftMonth(dx < 0 ? 1 : -1);
+  const place = (x, o, ease) => calMoving().forEach((el) => {
+    el.style.transition = ease ? "transform .2s ease, opacity .2s ease" : "none";
+    if (el.id !== "cal-month") el.style.transform = x ? `translateX(${x}px)` : "";
+    el.style.opacity = o === 1 ? "" : o;
   });
+  const settle = () => { place(0, 1, true); setTimeout(() => calMoving().forEach((el) => (el.style.transition = "")), 220); };
+  p.addEventListener("touchstart", (e) => { x0 = calSliding || calBusy ? null : e.touches[0].clientX; y0 = e.touches[0].clientY; side = false; at = { x: 0, o: 1 }; }, { passive: true });
+  p.addEventListener("touchmove", (e) => {
+    if (x0 === null) return;
+    const dx = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0;
+    if (!side) { if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.3) return; side = true; }
+    const x = Math.max(-CAL_DRIFT, Math.min(CAL_DRIFT, dx * .35));
+    at = { x, o: 1 - Math.abs(x) / CAL_DRIFT * .5 };
+    place(at.x, at.o);
+  }, { passive: true });
+  const done = (e) => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+    if (e.type === "touchend" && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) {
+      calMoving().forEach((el) => (el.style.transition = "none"));
+      shiftMonth(dx < 0 ? 1 : -1, at);
+    } else if (side) settle();
+  };
+  p.addEventListener("touchend", done);
+  p.addEventListener("touchcancel", done);
 })();

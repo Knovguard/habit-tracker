@@ -734,3 +734,46 @@ svg.bars .gold, .hm-svg .gold { filter: drop-shadow(0 0 3px rgba(255, 216, 74, .
 .lg2, .lgd { font-size: 10px; }
 .lgd { gap: 7px; }
 #out-tabs[hidden], #chart-pane[hidden], #pop-sum[hidden], #btn-export-one[hidden], #pop-more[hidden] { display: none !important; }
+
+/* ---------- update 32: icon picker, week strip, wheels, calendar drift ---------- */
+.ihead { display: flex; align-items: center; gap: 4px; height: 24px; margin: 6px 0 8px; font-size: 13.5px; color: var(--dim); font-weight: 500; }
+.iglass { background: none; color: var(--dim); padding: 0; width: 30px; height: 30px; display: grid; place-items: center; }
+.iglass[hidden], .ipill[hidden] { display: none; }
+.ipill { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; height: 30px; margin-left: 4px; padding: 0 4px 0 11px; background: var(--bg); border: 1px solid var(--line); border-radius: 99px; color: var(--dim); }
+.ipill input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; padding: 0; margin: 0; font: 500 14px var(--sans); color: var(--text); }
+.ipill input::-webkit-search-cancel-button { display: none; }
+.ipill button { background: none; color: var(--dim); font-size: 18px; width: 28px; height: 28px; padding: 0; line-height: 1; }
+.ibox { height: 159px; overflow-y: auto; overscroll-behavior: contain; padding: 2px 3px; margin: -2px -3px 12px; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(#000 90%, transparent); mask-image: linear-gradient(#000 90%, transparent); }
+.ibox::-webkit-scrollbar { display: none; }
+.ibox .icons { margin: 0 0 2px; }
+.icat { font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; color: var(--dim); font-weight: 700; margin: 7px 2px 5px; }
+.icat:first-child { margin-top: 0; }
+.inone { font-size: 13px; color: var(--dim); padding: 10px 2px; }
+
+.wkstrip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; margin-bottom: 8px; }
+.wkstrip button { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 7px 0; font: 700 12px var(--sans); color: var(--text); }
+.wkstrip small { display: block; font: 500 10.5px var(--sans); color: var(--dim); margin-top: 2px; }
+.wkstrip button.on { background: var(--moon); border-color: var(--moon); color: var(--ink); }
+.wkstrip button.on small { color: var(--ink); }
+.datefield { position: relative; display: flex; justify-content: space-between; align-items: center; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; font: 600 15px var(--sans); color: var(--text); }
+.datefield input[type=date] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; }
+.datefield input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+
+#f-freq button { padding-left: 2px; padding-right: 2px; }
+.wheels { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: -4px 0 14px; padding: 6px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 18px; }
+.wheels[hidden], #n-stepper[hidden], #n-label[hidden] { display: none; }
+.wheel { height: 120px; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: none; padding: 40px 0; box-sizing: border-box; text-align: center; }
+.wheel::-webkit-scrollbar { display: none; }
+.wheel div[data-v] { height: 40px; line-height: 40px; scroll-snap-align: center; font: 700 20px var(--serif); color: var(--dim); opacity: .45; border-radius: 10px; cursor: pointer; }
+.wheel div[data-v].on { color: var(--moon); background: #1f2860; opacity: 1; }
+
+.calgrid, #cal-agenda { will-change: transform, opacity; }
+#cal-panel { overflow-x: hidden; touch-action: pan-y; }
+.callegend i.dg, .cd b.dg { background: #4ee38f; }
+#cal-lg-days { display: inline-flex; align-items: center; gap: 5px; margin-right: 4px; }
+#cal-lg-days[hidden] { display: none; }
+#cal-lg-days i { margin: 0; }
+.calagenda .ev.dg .bar { background: #4ee38f; }
+.whb.dg { color: #4ee38f; }
+.habit.due[style*="4ee38f"] { --k: #4ee38f; }

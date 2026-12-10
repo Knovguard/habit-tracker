@@ -47,7 +47,7 @@ const ReportSheet = (() => {
     const c = ws.getCell(row, col);
     c.value = value;
     c.font = { name: "Calibri", size: o.size || 11, bold: !!o.bold, italic: !!o.italic, color: { argb: o.color || INK } };
-    c.alignment = { vertical: "middle", horizontal: o.align || "center", wrapText: !!o.wrap, indent: o.indent || 0 };
+    c.alignment = { vertical: "middle", horizontal: o.align || "center", wrapText: !!o.wrap, shrinkToFit: !!o.shrink, indent: o.indent || 0 };
     if (o.fill) c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: o.fill } };
     if (o.border !== false) for (let k = col; k < col + span; k++) ws.getCell(row, k).border = BORDER;
     if (o.border !== false && span > 1) for (let k = col; k < col + span; k++) {
@@ -117,17 +117,19 @@ const ReportSheet = (() => {
       r++; ws.getRow(r).height = 22;
       const h = row.habit;
       put(ws, r, 1, 1, habitLabel(h), { align: "left", indent: 1, bold: true, fill: FREQ_SOFT[h.freq] });
-      const per = h.freq === "day" ? "day" : h.freq === "week" ? "week" : "month";
+      const per = h.every > 1 ? `${h.every} ${h.freq}s` : h.freq;
+      const word = h.every > 1 ? `Every ${per}` : FREQ_WORD[h.freq];
+      const why = row.why === "long" ? (h.every > 1 ? "month/year" : "monthly") : row.why === "open" ? "time left" : "not active";
       const vals = row.skipped
-        ? [FREQ_WORD[h.freq], `${h.target}× / ${per}`, "–", "–", row.habit.freq === "month" ? "monthly" : "not active", "–"]
-        : [FREQ_WORD[h.freq], `${h.target}× / ${per}`, row.done, Math.round(row.expected * 10) / 10, `${Math.round(row.pct)}%`, row.grade];
+        ? [word, `${h.target}× / ${per}`, "–", "–", why, "–"]
+        : [word, `${h.target}× / ${per}`, row.done, Math.round(row.expected * 10) / 10, `${Math.round(row.pct)}%`, row.grade];
       col = 2;
       L.spans.forEach((sp, i) => {
         const isGrade = i === 5 && !row.skipped;
         put(ws, r, col, sp, vals[i], {
           fill: isGrade ? GRADE_FILL[row.grade] : i === 0 ? FREQ_HARD[h.freq] : undefined,
           bold: isGrade || i === 0, size: isGrade ? 13 : (sp === 1 && L.w < 6 ? 9 : 11),
-          color: row.skipped ? "FF6B7280" : INK, italic: !!row.skipped,
+          color: row.skipped ? "FF6B7280" : INK, italic: !!row.skipped, shrink: i === 0,
         });
         col += sp;
       });
@@ -186,7 +188,7 @@ const ReportSheet = (() => {
     const kspan = kind === "month" ? 3 : kind === "year" ? 1 : 1;
     for (const [g, t] of key) { put(ws, r, kc, kspan, `${g}  ${t}`, { fill: GRADE_FILL[g], bold: true, size: 10 }); kc += kspan; }
     r += 1;
-    put(ws, r, 1, lastCol, "Colour code: green = daily habit, yellow = weekly habit, red = monthly habit. Score = completions ÷ expected completions.",
+    put(ws, r, 1, lastCol, "Colour code: green = days, yellow = weeks, red = months. Score = completions ÷ expected completions.",
       { italic: true, size: 9, align: "left", indent: 1, color: "FF6B7280", border: false });
 
     r += 2;

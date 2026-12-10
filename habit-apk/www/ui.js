@@ -10,30 +10,38 @@ const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
    Add / edit habit
    ===================================================================== */
 let editing = null;           // habit being edited, or null when adding
-const form = { icon: ICONS[0], freq: "day", target: 1, notify: false, times: ["09:00"], items: { week: [], month: [] },
+const EVERY_MAX = { day: 90, week: 52, month: 24 };
+const CYCLE_MAX_TARGET = 15;
+const form = { icon: DEFAULT_ICON, freq: "day", custom: false, every: 3, unit: "week", target: 1, notify: false, times: ["09:00"], items: { week: [], month: [] },
   endOpen: false, deadline: null };
 const WD_ORDER = [1, 2, 3, 4, 5, 6, 0];   // Monday first
-const reminderCount = () => (form.freq === "day" ? form.times.length : form.items[form.freq].length);
+const reminderCount = () => (form.custom || form.freq === "day" ? form.times.length : form.items[form.freq].length);
 
-function buildIconGrid() {
-  const g = $("f-icons");
-  g.innerHTML = "";
-  for (const ic of ICONS) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.textContent = ic;
-    b.className = ic === form.icon ? "on" : "";
-    b.onclick = () => { form.icon = ic; buildIconGrid(); };
-    g.appendChild(b);
-  }
+const habitIcons = makeIconPicker("f", "habit", (ic) => { form.icon = ic; });
+const wheelN = makeWheel($("f-wn"), (v) => { form.every = v; syncForm(); });
+const wheelU = makeWheel($("f-wu"), (v) => { form.unit = v; form.every = Math.min(form.every, EVERY_MAX[v]); syncForm(); });
+function syncWheels() {
+  wheelN.set(Array.from({ length: EVERY_MAX[form.unit] - 1 }, (_, i) => ({ v: i + 2, text: i + 2 })), form.every);
+  wheelU.set(["day", "week", "month"].map((u) => ({ v: u, text: u + "s" })), form.unit);
+}
+/** The first day the "every X" count starts from: kept while X and the unit stay the same. */
+function formAnchor() {
+  const kept = editing && editing.every === form.every && editing.freq === form.unit && editing.anchor;
+  return kept || S.ymd(new Date());
+}
+function everyHint() {
+  const [s, e] = S.roundAt({ freq: form.unit, every: form.every, anchor: formAnchor() }, new Date());
+  const day = (d) => `${d.getDate()} ${MON3[d.getMonth()]}`;
+  const times = form.target === 1 ? "once" : form.target === 2 ? "twice" : `${form.target} times`;
+  return `Do it ${times} between ${day(s)} and ${day(e)}, then again every ${form.every} ${form.unit}s.`;
 }
 function buildTimes() {
   const box = $("f-times");
   box.innerHTML = "";
-  if (form.freq === "day") {
-    form.times.forEach((t, i) => {
+  if (form.custom || form.freq === "day") {
+    form.times.slice(0, form.custom ? 1 : 10).forEach((t, i) => {
       const l = document.createElement("label");
-      l.innerHTML = `<span>Reminder ${i + 1}</span><input type="time" value="${t}">`;
+      l.innerHTML = `<span>${form.custom ? "Reminder" : `Reminder ${i + 1}`}</span><input type="time" value="${t}">`;
       l.querySelector("input").oninput = (e) => { if (e.target.value) form.times[i] = e.target.value; };
       box.appendChild(l);
     });
@@ -66,16 +74,22 @@ const NOTIF_TEXT = {
   month: ["Notifications per month", "On which day and time?",  "Pick e.g. the 2nd Monday at 10:00. The app schedules the next 12 months each time you open it."],
 };
 function syncForm() {
-  const [lo, hi] = LIMITS[form.freq];
+  const [lo, hi] = form.custom ? [1, CYCLE_MAX_TARGET] : LIMITS[form.freq];
   form.target = Math.max(lo, Math.min(hi, form.target));
   $("f-target").textContent = form.target;
-  $("f-period").textContent = FREQ[form.freq].label;
-  $("f-hint").textContent = FREQ[form.freq].hint;
-  document.querySelectorAll("#f-freq button").forEach((b) => b.classList.toggle("on", b.dataset.freq === form.freq));
+  $("f-period").textContent = form.custom ? `Times every ${form.every} ${form.unit}s` : `Times per ${FREQ[form.freq].label}`;
+  $("f-hint").textContent = form.custom ? everyHint() : FREQ[form.freq].hint;
+  document.querySelectorAll("#f-freq button").forEach((b) => b.classList.toggle("on", b.dataset.freq === (form.custom ? "every" : form.freq)));
+  $("f-wheels").hidden = !form.custom;
+  if (form.custom) syncWheels();
+  $("n-stepper").hidden = form.custom;
+  $("n-label").hidden = form.custom;
   $("f-notify").checked = form.notify;
   $("f-notif-box").hidden = !form.notify;
   $("n-count").textContent = reminderCount();
-  [$("n-label").textContent, $("n-when").textContent, $("n-hint").textContent] = NOTIF_TEXT[form.freq];
+  [$("n-label").textContent, $("n-when").textContent, $("n-hint").textContent] = form.custom
+    ? ["", "At what time?", `One reminder on the first day of every ${form.every} ${form.unit}s.`]
+    : NOTIF_TEXT[form.freq];
   buildTimes();
   // end date (kept low-key: just a small link until it is used)
   $("f-end-add").hidden = form.endOpen;
@@ -91,28 +105,37 @@ function openEditor(habit) {
   editing = habit || null;
   $("sheet-title").textContent = habit ? "Edit habit" : "New habit";
   $("f-name").value = habit ? habit.name : "";
-  form.icon = habit ? habit.icon : ICONS[0];
-  form.freq = habit ? habit.freq : "day";
+  form.icon = habit ? habit.icon : DEFAULT_ICON;
+  form.custom = !!habit && S.isCycle(habit);
+  form.every = form.custom ? habit.every : 3;
+  form.unit = form.custom ? habit.freq : "week";
+  form.freq = habit && !form.custom ? habit.freq : "day";
   form.target = habit ? habit.target : 1;
   const n = habit && habit.notify;
   form.notify = !!(n && n.on);
   form.times = n && n.times && n.times.length ? n.times.slice(0, 6) : Notify.defaultTimes(1);
   form.items = { week: [], month: [] };
-  if (n && habit.freq !== "day") form.items[habit.freq] = Notify.cleanItems(n.items, habit.freq);
+  if (n && !form.custom && habit.freq !== "day") form.items[habit.freq] = Notify.cleanItems(n.items, habit.freq);
   ensureItems();
   form.deadline = habit && habit.deadline ? habit.deadline : null;
   form.endOpen = !!form.deadline;
   $("f-delete").hidden = !habit;
-  buildIconGrid();
-  syncForm();
   $("sheet").hidden = false;
+  habitIcons.open(form.icon);
+  syncForm();
+  $("sheet").querySelector(".sheet-card").scrollTop = 0;
   pushNav("hsheet", () => closeEditor());
   if (!habit) setTimeout(() => $("f-name").focus(), 50);
 }
 function closeEditor() { $("sheet").hidden = true; editing = null; dropNav("hsheet"); }
 
 document.querySelectorAll("#f-freq button").forEach((b) => {
-  b.onclick = () => { form.freq = b.dataset.freq; ensureItems(); syncForm(); };
+  b.onclick = () => {
+    form.custom = b.dataset.freq === "every";
+    if (form.custom && !form.times.length) form.times = Notify.defaultTimes(1);
+    else form.freq = b.dataset.freq;
+    ensureItems(); syncForm();
+  };
 });
 $("f-minus").onclick = () => { form.target--; syncForm(); };
 $("f-plus").onclick = () => { form.target++; syncForm(); };
@@ -172,7 +195,9 @@ document.addEventListener("click", (ev) => { if (!ev.target.closest("#fab, #addm
 $("f-save").onclick = () => {
   const name = $("f-name").value.trim();
   if (!name) { toast("Give your habit a name"); $("f-name").focus(); return; }
-  const notify = { on: form.notify, times: form.times.slice(), items: form.freq === "day" ? [] : form.items[form.freq].map((x) => ({ ...x })) };
+  const freq = form.custom ? form.unit : form.freq;
+  const notify = { on: form.notify, times: form.custom ? form.times.slice(0, 1) : form.times.slice(), items: form.custom || freq === "day" ? [] : form.items[freq].map((x) => ({ ...x })) };
+  const cycle = form.custom ? { every: form.every, anchor: formAnchor() } : {};
   const todayKey = S.ymd(new Date());
   if (form.endOpen) {
     if (!form.deadline) { toast("Pick the last day, or remove the end date"); return; }
@@ -180,10 +205,10 @@ $("f-save").onclick = () => {
   }
   const end = form.endOpen ? { deadline: form.deadline, dlStart: editing && editing.deadline === form.deadline && editing.dlStart ? editing.dlStart : todayKey } : {};
   if (editing) {
-    delete editing.deadline; delete editing.dlStart;
-    Object.assign(editing, { name, icon: form.icon, freq: form.freq, target: form.target, notify }, end);
+    delete editing.deadline; delete editing.dlStart; delete editing.every; delete editing.anchor;
+    Object.assign(editing, { name, icon: form.icon, freq, target: form.target, notify }, cycle, end);
   } else {
-    state.habits.push({ id: uid(), name, icon: form.icon, freq: form.freq, target: form.target, notify, created: todayKey, ...end });
+    state.habits.push({ id: uid(), name, icon: form.icon, freq, target: form.target, notify, created: todayKey, ...cycle, ...end });
   }
   save(); closeEditor(); render(); Notify.sync(state.habits);
 };
@@ -269,9 +294,9 @@ function timeBars(kind, s, e, today, habits) {
     const v = habits.reduce((a, h) => a + (day[h.id] || 0), 0);
     const label = kind === "week" ? DOW3[(dd.getDay() + 6) % 7][0] : String(dd.getDate());
     let pct;
-    if (one) pct = one.freq === "day" ? 100 * Math.min(v, one.target) / one.target : v > 0 ? 100 : 0;
+    if (one) pct = S.isDaily(one) ? 100 * Math.min(v, one.target) / one.target : v > 0 ? 100 : 0;
     else { const sc = S.dayHeat(habits, state.log, key).score; pct = sc == null ? 0 : sc * 100; }
-    bars.push({ label, v, sch: one && one.freq === "day" ? one.target : 0, pct, future: dd > today });
+    bars.push({ label, v, sch: one && S.isDaily(one) ? one.target : 0, pct, future: dd > today });
   }
   return { title: "Battles won per day", bars };
 }
@@ -379,12 +404,18 @@ function makePager(cfg) {
 /* =====================================================================
    Progress screen (all habits)
    ===================================================================== */
+/** Why a habit has no score for a period. */
+function skipText(row, h) {
+  if (row.why === "long") return S.isCycle(h) ? "Scored in the Month and Year views." : "Monthly habits are scored in the Month and Year views.";
+  if (row.why === "open") return `Still time left: ${h.target}× ${S.everyText(h)}.`;
+  return "Not active in this period.";
+}
 function habitBars(rep) {
   if (!rep.rows.length) return `<div class="noteline">No habits yet.</div>`;
   return rep.rows.map((r) => {
     const h = r.habit, f = FREQ[h.freq];
     if (r.skipped) {
-      const why = h.freq === "month" && rep.kind === "week" ? "scored in month and year" : "not active yet";
+      const why = r.why === "long" ? "scored in month and year" : r.why === "open" ? "still time left" : "not active yet";
       return `<div class="hb skip pick" data-habit="${esc(h.id)}" role="button" tabindex="0"><div class="hn">${esc(h.icon)} ${esc(h.name)}</div><div class="hr">${why}</div><div class="ht"></div></div>`;
     }
     const pct = Math.round(r.pct);
@@ -423,7 +454,7 @@ function describeDay(key) {
   if (key === nowKey) return `${label}: today, counted once the day is over`;
   const h = heatFor(key);
   const sel = selHabit();
-  if (sel && sel.freq !== "day") return h.score == null ? `${label}: nothing logged` : `${label}: done ${h.count}×`;
+  if (sel && !S.isDaily(sel)) return h.score == null ? `${label}: nothing logged` : `${label}: done ${h.count}×`;
   if (h.score == null) return `${label}: no goals tracked`;
   if (sel) return `${label}: ${h.done} of ${h.due} (${Math.round(h.score * 100)}%)`;
   return `${label}: ${h.done} of ${h.due} goals (${Math.round(h.score * 100)}%)`;
@@ -501,10 +532,10 @@ function heatNotes(kind, s, e, today) {
   const day = (k) => state.log[k] || {};
   for (let d = new Date(s); d <= e && S.ymd(d) <= todayKey; d = S.addDays(d, 1)) { const r = day(S.ymd(d)); (one ? [one] : state.habits).forEach((h) => { total += r[h.id] || 0; }); }
   let line;
-  if (one && one.freq !== "day") line = tracked ? `${tracked} day${tracked === 1 ? "" : "s"} done  ·  ${total} ${total === 1 ? "battle" : "battles"} won` : "No battles won in this period yet.";
+  if (one && !S.isDaily(one)) line = tracked ? `${tracked} day${tracked === 1 ? "" : "s"} done  ·  ${total} ${total === 1 ? "battle" : "battles"} won` : "No battles won in this period yet.";
   else line = tracked ? `${tracked} day${tracked === 1 ? "" : "s"} tracked  ·  ${perfect} perfect  ·  average ${Math.round((sum / tracked) * 100)}%` : "Nothing tracked in this period yet.";
   const note = !one ? "Shade = share of that day's goals you hit. Weekly and monthly sessions count when you do them and never count against the other days."
-    : one.freq === "day" ? "Shade = share of this habit's daily target you hit."
+    : S.isDaily(one) ? "Shade = share of this habit's daily target you hit."
     : "Bright days are days you did this habit. Rest days stay dark.";
   return { line, note, tracked, perfect, total, avg: tracked ? sum / tracked : null };
 }
@@ -565,9 +596,9 @@ const progress = makePager({
     if (one) {
       const row = rep.rows[0], st = S.streak(one, state.log, now), life = S.lifeReport(one, state.log, now);
       const total = Object.values(state.log).reduce((a, d) => a + (d[one.id] || 0), 0);
-      stats = statTiles([[st.best, "Best streak" + (st.unit === "day" ? "" : ` (${st.unit}s)`)], [total, "Times done"], [life ? Math.round(life.pct) + "%" : "–", "Success rate"]]);
+      stats = statTiles([[st.best, "Best streak" + (st.unit === "day" || st.unit === "time" ? "" : ` (${st.unit}s)`)], [total, "Times done"], [life ? Math.round(life.pct) + "%" : "–", "Success rate"]]);
       sum = row.skipped
-        ? `<div class="sum"><div class="grade big g-none">–</div><div><b>Not scored here</b><span>${one.freq === "month" && kind === "week" ? "Monthly habits are scored in the Month and Year views." : "Not active in this period."}</span></div></div>`
+        ? `<div class="sum"><div class="grade big g-none">–</div><div><b>Not scored here</b><span>${skipText(row, one)}</span></div></div>`
         : `<div class="sum"><div class="grade big g-${row.grade}">${row.grade}</div><div><b>${Math.round(row.pct)}% consistency</b><span>${row.done} of ${Math.round(row.expected * 10) / 10} expected</span></div></div>`;
       $("pop-sum").innerHTML = range + sum + pendingNote(e, now) + `<div class="hm-line">${tally.line}</div><div class="hm-note">${tally.note}</div>`;
     } else {
@@ -617,15 +648,14 @@ const detail = makePager({
     const total = Object.values(state.log).reduce((a, d) => a + (d[h.id] || 0), 0);
     let sum;
     if (row.skipped) {
-      const why = h.freq === "month" && kind === "week" ? "Monthly habits are scored in the Month and Year views." : "Not active in this period.";
-      sum = `<div class="sum"><div class="grade big g-none">–</div><div><b>Not scored here</b><span>${why}</span></div></div>`;
+      sum = `<div class="sum"><div class="grade big g-none">–</div><div><b>Not scored here</b><span>${skipText(row, h)}</span></div></div>`;
     } else {
       sum = `<div class="sum"><div class="grade big g-${row.grade}">${row.grade}</div>
         <div><b>${Math.round(row.pct)}% consistency</b><span>${row.done} of ${Math.round(row.expected * 10) / 10} expected</span></div></div>`;
     }
     const stats = `<div class="stats">
-      <div><b>${st.cur}</b><span>${st.unit}${st.cur === 1 ? "" : "s"} streak</span></div>
-      <div><b>${st.best}</b><span>best (${st.unit}s)</span></div>
+      <div><b>${st.cur}</b><span>${st.unit === "time" ? "in a row" : `${st.unit}${st.cur === 1 ? "" : "s"} streak`}</span></div>
+      <div><b>${st.best}</b><span>${st.unit === "time" ? "best in a row" : `best (${st.unit}s)`}</span></div>
       <div><b>${total}</b><span>battles won</span></div></div>`;
     return sum + pendingNote(e, now) + stats + timeChart(kind, s, e, today, [h]);
   },
@@ -640,13 +670,13 @@ function reminderCard(h) {
   }
   let chips;
   if (!h.notify || !h.notify.on || !Notify.count(h)) chips = `<span class="rc off">No reminders</span>`;
-  else if (h.freq === "day") {
-    chips = [...h.notify.times].sort().map((t) => `<span class="rc">${esc(t.padStart(5, "0"))}</span>`).join("");
+  else if (h.freq === "day" || S.isCycle(h)) {
+    chips = h.notify.times.slice(0, S.isCycle(h) ? 1 : 10).sort().map((t) => `<span class="rc">${esc(t.padStart(5, "0"))}</span>`).join("");
   } else {
     const items = Notify.cleanItems(h.notify.items, h.freq).sort((a, b) => ((a.nth || 0) - (b.nth || 0)) || (((a.wd + 6) % 7) - ((b.wd + 6) % 7)) || a.time.localeCompare(b.time));
     chips = items.map((x) => `<span class="rc">${h.freq === "month" ? `${Notify.NTH_NAMES[x.nth]} ` : "Every "}${Notify.WD_NAMES[x.wd]}${h.freq === "month" ? " of the month" : ""}, ${esc(x.time)}</span>`).join("");
   }
-  const lbl = h.freq === "day" ? "Reminders every day at" : h.freq === "week" ? "Reminders every week on" : "Reminders each month on";
+  const lbl = S.isCycle(h) ? `Reminder on the first day of ${S.everyText(h)}, at` : h.freq === "day" ? "Reminders every day at" : h.freq === "week" ? "Reminders every week on" : "Reminders each month on";
   rows.push(`<div class="remrow"><span class="rl">${!h.notify || !h.notify.on ? "Reminders" : lbl}</span><div class="remchips">${chips}</div></div>`);
   return rows.join("");
 }
@@ -658,7 +688,7 @@ function renderDetail() {
   $("d-badge").textContent = h.icon;
   $("d-badge").style.setProperty("--c", f.color);
   $("d-name").textContent = h.name;
-  $("d-sub").textContent = `${h.target}× per ${f.label}` + (Notify.count(h) ? `  ·  ${Notify.count(h)} reminder${Notify.count(h) === 1 ? "" : "s"}` : "");
+  $("d-sub").textContent = (S.isCycle(h) ? `${h.target}× ${S.everyText(h)}` : `${h.target}× per ${f.label}`) + (Notify.count(h) ? `  ·  ${Notify.count(h)} reminder${Notify.count(h) === 1 ? "" : "s"}` : "");
   $("d-rem").innerHTML = reminderCard(h);
   detail.draw();
 }
@@ -714,17 +744,21 @@ function parseBackup(text) {
     .filter((h) => h && typeof h.id === "string" && h.id && typeof h.name === "string" && h.name.trim() && FREQ[h.freq])
     .map((h) => {
       const times = h.notify && Array.isArray(h.notify.times) ? h.notify.times.filter((t) => /^\d{1,2}:\d{2}$/.test(t)).slice(0, 6) : [];
+      const every = Math.round(Number(h.every));
+      const cyc = every > 1 ? { every: Math.min(every, EVERY_MAX[h.freq]), anchor: DATE_RE.test(h.anchor) ? h.anchor : (DATE_RE.test(h.created) ? h.created : S.ymd(new Date())) } : null;
       return {
         id: h.id,
         name: h.name.trim().slice(0, 30),
-        icon: typeof h.icon === "string" && h.icon ? h.icon : ICONS[0],
+        icon: typeof h.icon === "string" && h.icon ? h.icon : DEFAULT_ICON,
         freq: h.freq,
-        target: clamp(Math.round(Number(h.target)) || 1, LIMITS[h.freq][0], LIMITS[h.freq][1]),
+        target: clamp(Math.round(Number(h.target)) || 1, cyc ? 1 : LIMITS[h.freq][0], cyc ? CYCLE_MAX_TARGET : LIMITS[h.freq][1]),
+        ...(cyc || {}),
         created: DATE_RE.test(h.created) ? h.created : S.ymd(new Date()),
         ...(DATE_RE.test(h.deadline) ? { deadline: h.deadline, dlStart: DATE_RE.test(h.dlStart) ? h.dlStart : (DATE_RE.test(h.created) ? h.created : S.ymd(new Date())) } : {}),
         notify: (() => {
-          const items = h.freq === "day" ? [] : Notify.cleanItems(h.notify && h.notify.items, h.freq);
-          const has = h.freq === "day" ? times.length > 0 : items.length > 0;
+          const timed = !!cyc || h.freq === "day";
+          const items = timed ? [] : Notify.cleanItems(h.notify && h.notify.items, h.freq);
+          const has = timed ? times.length > 0 : items.length > 0;
           return { on: !!(h.notify && h.notify.on) && has, times: times.length ? times : Notify.defaultTimes(1), items };
         })(),
       };
