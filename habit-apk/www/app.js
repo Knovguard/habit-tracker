@@ -160,25 +160,38 @@ function renderHabits(today) {
   const list = $("habit-list");
   list.innerHTML = "";
   $("empty-hint").hidden = state.habits.length > 0;
-  for (const h of state.habits) {
-    const f = FREQ[h.freq], [s, e] = periodRange(h, today);
+  // weekly / monthly (and "every X") habits that are due today go to the top; the saved order is not changed
+  const items = state.habits.map((h) => {
+    const [s, e] = periodRange(h, today);
     const count = countIn(h, s, e > today ? today : e);    // "as of" the day being shown
+    return { h, count, due: !ghost && dueToday(h, today) && count < h.target };
+  });
+  const groups = [items.filter((x) => x.due), items.filter((x) => !x.due)];
+  for (const group of groups) group.forEach(({ h, count, due }, i) => {
+    const f = FREQ[h.freq];
     const row = document.createElement("div");
     const left = h.deadline ? daysLeft(h, new Date()) : null;
-    const due = !ghost && dueToday(h, today) && count < h.target;
     row.className = "habit" + (h.deadline ? " limited" : "") + (left !== null && left <= 0 ? " lastday" : "") + (due ? " due" : "");
-    if (due) { const seal = document.createElement("span"); seal.className = "dueseal"; seal.textContent = "DUE TODAY"; row.appendChild(seal); }
     row.style.setProperty("--c", f.color);
 
     const main = document.createElement("button");
     main.className = "main";
     main.innerHTML = `<span class="badge">${h.icon}</span>
-      <span class="info"><div class="name"></div>
-      <div class="sub">${Math.min(count, h.target)}/${h.target} ${S.isCycle(h) ? "· " + S.everyText(h) : h.freq === "day" ? "today" : "this " + f.label}</div>
-      ${left === null ? "" : `<div class="cd${left <= 0 ? " last" : ""}">${leftText(left)}</div>`}</span>`;
+      <span class="info"><span class="nl"><span class="name"></span>${due ? '<span class="duetag">DUE TODAY</span>' : ""}</span>
+      <span class="sub">${Math.min(count, h.target)}/${h.target} ${S.isCycle(h) ? "· " + S.everyText(h) : h.freq === "day" ? "today" : "this " + f.label}${left === null ? "" : ` · <b class="lf">${leftText(left)}</b>`}</span>
+      <span class="hscores">${habitScoresHtml(h, new Date())}</span></span>`;
     main.querySelector(".name").textContent = h.name;
     main.onclick = () => { if (suppressClick) { suppressClick = false; return; } openDetail(h); };
-    main.addEventListener("pointerdown", (ev) => startPress(ev, row, state.habits.indexOf(h)));
+    // reordering happens among the due habits, or among the others
+    main.addEventListener("pointerdown", (ev) => startPress(ev, row, i, {
+      filter: (el) => el.classList.contains("due") === due,
+      move(from, to) {
+        const all = state.habits, slots = group.map((x) => all.indexOf(x.h)).sort((a, b) => a - b);
+        const order = group.map((x) => x.h); const [m] = order.splice(from, 1); order.splice(to, 0, m);
+        slots.forEach((slot, n) => (all[slot] = order[n]));
+        save();
+      },
+    }));
     row.addEventListener("contextmenu", (ev) => ev.preventDefault());
     row.appendChild(main);
 
@@ -192,20 +205,45 @@ function renderHabits(today) {
       checks.appendChild(c);
     }
     row.appendChild(checks);
-    const sc = document.createElement("div");
-    sc.className = "hscores";
-    sc.innerHTML = habitScoresHtml(h, new Date());
-    row.appendChild(sc);
     list.appendChild(row);
+  });
+  fitHabits();
+}
+
+/** Fit each card to its width: "DUE TODAY" shortens to "DUE" when it would cut the name,
+ *  and the score line tightens when many circles leave it little room. */
+function fitHabits() {
+  for (const row of $("habit-list").children) {
+    if (!row.offsetWidth) continue;                          // Today is not on screen: refitted when it is
+    const tag = row.querySelector(".duetag"), name = row.querySelector(".name"), scores = row.querySelector(".hscores");
+    const sub = row.querySelector(".sub"), lf = row.querySelector(".lf");
+    const cut = (el) => el.scrollWidth > el.clientWidth;
+    if (lf) { // countdown, shortened only when the line has no room for it
+      lf.dataset.full = lf.dataset.full || lf.textContent;
+      lf.textContent = lf.dataset.full;
+      sub.classList.remove("tight");
+      if (cut(sub)) lf.textContent = lf.dataset.full.replace(/ days? left/, "d left").replace(/ weeks left/, "w left");
+      if (cut(sub)) sub.classList.add("tight");
+    }
+    if (tag) { // full text by the name, else "DUE", else "DUE" moves down a line so the name stays whole
+      row.querySelector(".nl").appendChild(tag);
+      tag.textContent = "DUE TODAY";
+      if (cut(name)) tag.textContent = "DUE";
+      if (cut(name)) sub.appendChild(tag);
+    }
+    scores.classList.remove("tight");
+    if (scores.scrollWidth > scores.clientWidth) scores.classList.add("tight");
   }
 }
+if (typeof ResizeObserver === "function") new ResizeObserver(() => fitHabits()).observe($("habit-list"));
+if (document.fonts) document.fonts.ready.then(() => fitHabits());
 
 /* ---------- long press + drag to reorder ---------- */
 let suppressClick = false;
 function startPress(ev, row, index, opts = {}) {
   if (ev.button > 0) return;
   const list = $(opts.listId || "habit-list");
-  const rows = [...list.children].filter((el) => el.classList.contains(opts.cls || "habit"));
+  const rows = [...list.children].filter((el) => el.classList.contains(opts.cls || "habit") && (!opts.filter || opts.filter(el)));
   if (rows.length < 2) return;                       // nothing to reorder
   const x0 = ev.clientX, y0 = ev.clientY;
   let active = false, timer = null, rects = [], step = 0, target = index;

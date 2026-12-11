@@ -1,6 +1,6 @@
 # Habit Tracker: handoff
 
-**Installed version: build 32** (build number = the update zip number = the GitHub release `build-N`)
+**Installed version: build 33** (build number = the update zip number = the GitHub release `build-N`)
 Owner: Cousous (medical student, personal use only, Android phone ~411 px wide, dark UI).
 
 > To any LLM reading this: this file is the full picture of the app as it is installed on the owner's phone.
@@ -17,7 +17,7 @@ Owner: Cousous (medical student, personal use only, Android phone ~411 px wide, 
 | Testing | Test in a browser with Playwright at 360 and 411 px wide, then send a preview PNG. The real phone is only tested by the owner. |
 | Delivery | A zip named `habit-tracker-updateN.zip` where N = new build number. Contents: `www/`, `capacitor.config.json`, `package.json`, `package-lock.json`, `HANDOFF.md`. Tell the owner which of those changed if only some did. |
 | Owner's install routine | Upload zip contents through the GitHub web UI into repo `habit-tracker`, folder `habit-apk` > wait for the green check in Actions > download `HabitTracker.apk` from the newest release > install over the old app (same signing key, data kept). |
-| Naming | Owner counts builds by the zip number. Next build after this one is **33**. |
+| Naming | Owner counts builds by the zip number. Next build after this one is **34**. |
 
 ## 2. Tech stack
 
@@ -71,7 +71,7 @@ Script load order in `index.html`: exceljs, scoring, native, report, report-expo
 
 | Area | Behaviour |
 |---|---|
-| Today | "Every X" habits read `0/1 · every 3 weeks` (owner rejected a "days left" line: do not add one). Colour follows the unit (days green, weeks yellow, months red). Habit rows with count buttons, drag to reorder by long-press. Weekly and monthly habits get a soft yellow (weekly) or red (monthly) highlight and a small seal on their reminder day. Under each row a tab shows Week / Month / Year scores as `last › projected`. |
+| Today | "Every X" habits read `0/1 · every 3 weeks` (owner rejected a "days left" line: do not add one). Colour follows the unit (days green, weeks yellow, months red). Habit rows with count buttons, drag to reorder by long-press. Compact cards (layout "A"): 56 px logo and 32 px circles (owner will not shrink the circles). Inside each card: name, count line (end-date countdown sits on it), then Week / Month / Year scores as `last › projected`, same `›` for all three. Weekly, monthly and "every X" habits get a highlight and a "DUE TODAY" tag beside the name on their reminder day ("DUE" if the name would be cut; if still cut, "DUE" moves to the count line; a long countdown shortens to "5d left"), and jump to the top of the list until their goal is met (saved order unchanged; dragging reorders within the due group or within the rest). |
 | Tasks | Below habits on Today. Glass capsule, rhombus tick on the right, drag to reorder. Overdue one-off tasks stay visible until done. Editor: modes "One day" or "Several days"; a strip of today + 6 days (tap to pick, or to add/remove in Several days) and a date field below for anything further; no today/tomorrow chips, no past days in the strip; repeat Never / Daily / Weekly / Monthly / Yearly. |
 | Editors | Icon area keeps a fixed height and scrolls through themes; small magnifier beside "Icon" searches English words. Habit "How often?" = Daily / Weekly / Monthly / Every…, the last opening two scroll wheels (number, days/weeks/months). |
 | Add menu | The floating + opens a menu: new habit or new task. |
@@ -88,14 +88,16 @@ Script load order in `index.html`: exceljs, scoring, native, report, report-expo
 |---|---|
 | Does "days left" on deadline habits count today? | Asked once, never answered by the owner. Ask before changing. |
 | Real-phone check of the back gesture | Reported failing on build 28; fixed with the app plugin in 29. Owner has not confirmed yet. If it still exits the app, the plugin was not picked up: ask for a screenshot of the Actions run. |
-| "DUE TODAY" on "every X" habits | Shows on the first day of a stretch when reminders are on (same behaviour as the reminder day of weekly habits). Offered to remove; not answered. |
+| "DUE TODAY" on "every X" habits | Shows on the first day of a stretch when reminders are on, and moves the habit to the top. Offered to remove; not answered. |
 | "Whole life" day count | Can read one day too many after midday ("2 days so far" on the first day). Older bug, not yet fixed. |
+| Today header | Half-height year map and one-line header were mocked up (layout A); owner picked A without a header, so the full map stayed. |
 | Ideas offered, not requested | Task notifications; tasks inside Excel reports; collapsible habit score tabs. |
 
 ## 7. Changelog (newest first)
 
 | Build | Change |
 |---|---|
+| 33 | Compact Today cards, scores and due tag inside the card, due habits jump to the top. Fixed the stretched "days left" tag (it shared the calendar's `.cd` class). |
 | 32 | Calendar month change animates (drift + fade). Themed, searchable, scrolling icon picker (258 icons). Task day strip (today + 6 days). "Every X days / weeks / months" habits with scroll wheels. Fixed: manual task group merges/splits were lost on app restart. |
 | 31 | Progress redesigned: grid with grades, live search, Tasks mode, popups, colour-by-type charts with gold maximum, task groups. Life page merged into the habit popup. Backup now includes `taskLinks`. |
 | 30 | Calendar title capsule: largest possible text that does not protrude, "Open"/"Close" tag directly beside the month (no gap). Added this HANDOFF file, also attached to every GitHub release. |

@@ -777,3 +777,28 @@ svg.bars .gold, .hm-svg .gold { filter: drop-shadow(0 0 3px rgba(255, 216, 74, .
 .calagenda .ev.dg .bar { background: #4ee38f; }
 .whb.dg { color: #4ee38f; }
 .habit.due[style*="4ee38f"] { --k: #4ee38f; }
+
+/* ---------- update 33: compact Today cards (scores and due tag inside the card) ---------- */
+.habits { gap: 8px; margin-bottom: 14px; }
+.habit { gap: 9px; padding: 6px 10px 6px 7px; }
+.habit .main { flex: 1 1 0; min-width: 186px; gap: 10px; }
+.habit .info { display: block; flex: 1; min-width: 0; }
+.habit .nl { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.habit .name { display: block; min-width: 0; font-size: 16px; }
+.habit .sub { display: block; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.habit .lf { color: #ff8a91; font-weight: 700; }
+.habit .checks { flex: 0 1 auto; max-width: none; min-width: 32px; gap: 8px; }
+.duetag { flex: none; font: 700 9px var(--sans); letter-spacing: .04em; line-height: 1.2; white-space: nowrap; color: var(--k);
+  border: 1px solid color-mix(in srgb, var(--k) 55%, transparent); border-radius: 99px; padding: 1px 6px; }
+.habit .hscores { position: static; transform: none; display: flex; gap: 8px; height: auto; margin-top: 3px; padding: 0; border: 0; border-radius: 0;
+  background: none; overflow: hidden; align-items: baseline; font-size: 10.5px; font-weight: 600; line-height: 1.15; }
+.habit .hscores div { gap: 3px; padding: 0; border: 0; }
+.habit .hscores b { font-size: 12.5px; }
+.habit .hscores.tight { gap: 5px; font-size: 10px; }
+.habit .hscores.tight div { gap: 2px; }
+.habit .hscores.tight b { font-size: 12px; }
+.habit .sub .duetag { display: inline-block; margin-left: 6px; }
+.habit .sub.tight { font-size: 11.5px; }
+.ghost .habit .hscores { display: none; }
+.tasks { gap: 8px; }
+.task { padding-top: 6px; padding-bottom: 6px; }
