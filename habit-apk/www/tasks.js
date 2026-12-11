@@ -9,8 +9,27 @@ const MNAMES = ["January","February","March","April","May","June","July","August
 const isOnce = (t) => (!t.repeat || t.repeat === "none") && !(t.dates && t.dates.length);
 const tasksOf = () => (state.tasks = state.tasks || []);
 
-/** Does this task fall on the day `key` (YYYY-MM-DD)? */
+/** Does this task fall on the day `key` (YYYY-MM-DD)? Takes rescheduling into account:
+ *  t.moved = { "from": "to" } takes the task off `from` and puts it on `to`. */
 function taskOccurs(t, key) {
+  const m = t.moved;
+  if (m) {
+    if (m[key]) return false;
+    if (Object.values(m).includes(key)) return true;
+  }
+  return plannedOn(t, key);
+}
+/** Where a one-off task sits now (its date, followed through every reschedule). */
+function onceDate(t) {
+  let k = t.date;
+  for (const seen = new Set(); t.moved && t.moved[k] && !seen.has(k); k = t.moved[k]) seen.add(k);
+  return k;
+}
+function cleanMoved(m) {
+  return Object.fromEntries(Object.entries(m && typeof m === "object" ? m : {}).filter(([a, b]) => D_RE.test(a) && D_RE.test(b) && b > a));
+}
+/** Does the task's own schedule (before any rescheduling) include `key`? */
+function plannedOn(t, key) {
   if (t.dates && t.dates.length) return t.dates.includes(key);      // a task with a hand-picked list of days
   if (key < t.date) return false;
   if (!t.repeat || t.repeat === "none") return key === t.date;
@@ -31,12 +50,13 @@ function cleanTasks(list) {
       icon: typeof t.icon === "string" && t.icon ? t.icon : TASK_ICON,
       date: t.date, repeat: TASK_REPEATS.includes(t.repeat) ? t.repeat : "none",
       ...(Array.isArray(t.dates) && t.dates.filter((k) => D_RE.test(k)).length ? { dates: [...new Set(t.dates.filter((k) => D_RE.test(k)))].sort().slice(0, 400), repeat: "none" } : {}),
+      ...(Object.keys(cleanMoved(t.moved)).length ? { moved: cleanMoved(t.moved) } : {}),
       doneOn: Object.fromEntries(Object.keys(t.doneOn && typeof t.doneOn === "object" ? t.doneOn : {}).filter((k) => D_RE.test(k)).map((k) => [k, true])),
     }));
 }
 
 function whenText(t, key, overdue) {
-  if (overdue) return `<span class="tag late">Overdue</span> · ${S.parse(t.date).getDate()} ${MON3[S.parse(t.date).getMonth()]}`;
+  if (overdue) { const o = S.parse(onceDate(t)); return `<span class="tag late">Overdue</span> · ${o.getDate()} ${MON3[o.getMonth()]}`; }
   if (t.dates && t.dates.length) return (key === S.ymd(new Date()) ? '<span class="tag">Today</span>' : `${DOW3[(S.parse(key).getDay() + 6) % 7]} ${S.parse(key).getDate()} ${MON3[S.parse(key).getMonth()]}`) + ` · ${t.dates.length} days`;
   const rep = !isOnce(t) ? ` · ${REPEAT_TEXT[t.repeat]}` : "";
   const todayKey = S.ymd(new Date()), tomorrow = S.ymd(S.addDays(new Date(), 1));
@@ -49,12 +69,18 @@ function renderTasks(day) {
   const list = $("task-list");
   if (!list) return;
   const key = S.ymd(day);
-  const shown = tasksOf().filter((t) => taskOccurs(t, key) || (isOnce(t) && t.date < key && !(t.doneOn || {})[t.date]));
+  closePush();
+  // a ticked task leaves the list; the yesterday view keeps it, so a wrong tick can still be undone
+  const shown = tasksOf().filter((t) => {
+    if (taskOccurs(t, key)) return ghost || !(t.doneOn || {})[key];
+    return isOnce(t) && onceDate(t) < key && !(t.doneOn || {})[onceDate(t)];
+  });
   $("task-head").hidden = !shown.length;
+  $("habit-head").hidden = !shown.length || !state.habits.length;
   list.innerHTML = "";
   shown.forEach((t, i) => {
-    const overdue = t.date < key && isOnce(t);
-    const doneKey = overdue ? t.date : key;
+    const overdue = isOnce(t) && onceDate(t) < key;
+    const doneKey = overdue ? onceDate(t) : key;
     const dn = !!(t.doneOn || {})[doneKey];
     const row = document.createElement("div");
     row.className = "task" + (dn ? " dn" : "") + (overdue ? " late" : "");
@@ -66,6 +92,7 @@ function renderTasks(day) {
       t.doneOn = t.doneOn || {};
       if (dn) delete t.doneOn[doneKey]; else t.doneOn[doneKey] = true;
       save(); render(); if (!$("cal").hidden) drawCal();
+      if (!dn && !ghost) undoToast(`"${t.name}" done`, () => { delete t.doneOn[doneKey]; save(); render(); });
     };
     row.querySelector(".tmain").addEventListener("pointerdown", (ev) => startPress(ev, row, i, {
       listId: "task-list", cls: "task",
@@ -77,6 +104,7 @@ function renderTasks(day) {
       },
     }));
     row.addEventListener("contextmenu", (ev) => ev.preventDefault());
+    if (!ghost && !dn) attachSwipe(row, t, doneKey);
     list.appendChild(row);
   });
 }
@@ -142,7 +170,7 @@ function openTask(t, dateKey) {
   tform.repeat = t ? t.repeat || "none" : "none";
   tform.dates = t && t.dates ? t.dates.slice().sort() : [];
   tform.mode = tform.dates.length ? "many" : "one";
-  $("t-date").value = t && !tform.dates.length ? t.date : (dateKey || S.ymd(new Date()));
+  $("t-date").value = t && !tform.dates.length ? (isOnce(t) ? onceDate(t) : t.date) : (dateKey || S.ymd(new Date()));
   $("t-delete").hidden = !t;
   tform.picked = false;
   syncTaskForm();
@@ -170,7 +198,16 @@ $("t-save").onclick = () => {
     if (!D_RE.test($("t-date").value)) { toast("Pick a day"); return; }
     data = { name, icon: tform.icon, date: $("t-date").value, repeat: tform.repeat };
   }
-  if (editingTask) { delete editingTask.dates; Object.assign(editingTask, data); }
+  if (editingTask) {
+    const t = editingTask, shownDate = isOnce(t) ? onceDate(t) : t.date;
+    const same = data.repeat === (t.repeat || "none") && String(data.dates || "") === String(t.dates || "") && (data.dates || data.date === shownDate);
+    if (same) data.date = t.date;                       // only the name or icon changed: keep the reschedules
+    else if (t.moved) {                                 // new schedule: past reschedules stay as history, pending ones go
+      const today = S.ymd(new Date()), fresh = data.dates || [data.date];
+      t.moved = Object.fromEntries(Object.entries(t.moved).filter(([a, b]) => b < today && !fresh.includes(a)));
+    }
+    delete t.dates; Object.assign(t, data);
+  }
   else tasksOf().push({ id: uid(), ...data, doneOn: {} });
   save(); closeTask(); render(); if (!$("cal").hidden) drawCal();
 };

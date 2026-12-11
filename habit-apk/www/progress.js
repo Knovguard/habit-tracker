@@ -296,9 +296,17 @@ function openHabitPop(id) {
 /* ---------- task popup ---------- */
 let pgGroup = null;
 function pgDay(g, key) {
-  let sch = 0, done = 0;
-  for (const t of g.tasks) if (taskOccurs(t, key)) { sch++; if ((t.doneOn || {})[key]) done++; }
-  return { sch, done };
+  let sch = 0, done = 0, to = null;
+  for (const t of g.tasks) {
+    if (taskOccurs(t, key)) { sch++; if ((t.doneOn || {})[key]) done++; }
+    else if (t.moved && t.moved[key]) to = t.moved[key];
+  }
+  return { sch, done, moved: sch ? null : to };           // "moved": nothing left on that day because it was rescheduled
+}
+/** The first reschedule in a stretch of days (used when a whole month holds nothing else). */
+function pgMovedIn(g, s, e) {
+  for (let d = new Date(s); d <= e; d = S.addDays(d, 1)) { const x = pgDay(g, S.ymd(d)); if (x.moved) return x.moved; }
+  return null;
 }
 function pgAgg(g, s, e) {
   let sch = 0, done = 0;
@@ -321,14 +329,17 @@ function pgTaskBars(g, kind, s, e, today) {
   if (kind === "year") {
     for (let m = 0; m < 12; m++) {
       const ms = new Date(s.getFullYear(), m, 1), me = S.monthRange(ms)[1];
+      const a = ms > today ? { sch: 0, done: 0 } : pgAgg(g, ms, me > today ? today : me);
+      const moved = !a.sch && pgMovedIn(g, ms, me);
+      if (moved) { bars.push({ label: MON3[m][0], moved }); continue; }
       if (ms > today) { bars.push({ label: MON3[m][0], future: true }); continue; }
-      const a = pgAgg(g, ms, me > today ? today : me), pct = a.sch ? 100 * a.done / a.sch : 0;
+      const pct = a.sch ? 100 * a.done / a.sch : 0;
       bars.push({ label: MON3[m][0], v: pct, sch: 100, pct });
     }
   } else {
     for (let d = new Date(s); d <= e; d = S.addDays(d, 1)) {
       const dd = new Date(d), x = pgDay(g, S.ymd(dd));
-      bars.push({ label: kind === "week" ? DOW3[(dd.getDay() + 6) % 7][0] : String(dd.getDate()), v: x.done, sch: x.sch, pct: x.sch ? 100 * x.done / x.sch : 0, future: dd > today });
+      bars.push({ moved: x.moved, label: kind === "week" ? DOW3[(dd.getDay() + 6) % 7][0] : String(dd.getDate()), v: x.done, sch: x.sch, pct: x.sch ? 100 * x.done / x.sch : 0, future: dd > today });
     }
   }
   return bars;
@@ -340,19 +351,21 @@ function pgTaskSlide({ kind, s, e, today, now, idx, count }) {
   const end = e > today ? today : e;
   const a = s > end ? { sch: 0, done: 0 } : pgAgg(g, s, end);
   const pct = a.sch ? Math.round(100 * a.done / a.sch) : null;
-  const fn = (key) => { const x = pgDay(g, key); return { score: x.sch ? x.done / x.sch : null, sch: x.sch, done: x.done }; };
+  const fn = (key) => { const x = pgDay(g, key); return { score: x.sch ? x.done / x.sch : null, sch: x.sch, done: x.done, moved: x.moved }; };
   const first = pgGroupFirst(g);
   const all = pgAgg(g, first, S.addDays(now, -1) < first ? first : S.addDays(now, -1));
   const rate = all.sch ? Math.round(100 * all.done / all.sch) + "%" : "–";
-  const legend = kind === "year" ? `<span class="lg2"><i></i>All done</span>`
-    : `<span class="lgd"><span><i style="background:${PURPLE}"></i>Done</span><span><i style="background:#242c63"></i>Scheduled</span></span>`;
-  const chart = `<div class="pbox">${chartTitle(kind, s, idx, count, legend)}<div class="chart">${barSvg(pgTaskBars(g, kind, s, e, today), { kind, base: PURPLE, ghost: kind !== "year" })}</div></div>`;
+  const bars = pgTaskBars(g, kind, s, e, today);
+  const mv = bars.some((b) => b.moved) ? `<span><i style="background:#6b7192"></i>Moved</span>` : "";
+  const legend = kind === "year" ? (mv ? `<span class="lgd">${mv}</span>` : `<span class="lg2"><i></i>All done</span>`)
+    : `<span class="lgd"><span><i style="background:${PURPLE}"></i>Done</span><span><i style="background:#242c63"></i>Scheduled</span>${mv}</span>`;
+  const chart = `<div class="pbox">${chartTitle(kind, s, idx, count, legend)}<div class="chart">${barSvg(bars, { kind, base: PURPLE, ghost: kind !== "year" })}</div></div>`;
   const heat = heatPanel(kind, s, e, today, fn, "All done");
   const stats = statTiles([[g.done, "Times done"], [all.sch, "Scheduled"], [rate, "Done vs scheduled"]]);
   $("tp-extra").innerHTML = `<div class="prange">${periodLabel(kind, s)} · ${periodSub(kind, s, e)}</div>`
     + `<div class="sum"><div class="tpct">${pct == null ? "–" : pct + "%"}</div><div><b>${pct == null ? "Nothing scheduled" : "done vs scheduled"}</b>
     <span>${pct == null ? "No task of this group fell in this period." : `${a.done} of ${a.sch} done`}</span></div></div>` + pendingNote(e, now)
-    + `<div class="hm-note">Dark bar = scheduled, coloured bar = done. Gold = everything scheduled that day was done.</div>`;
+    + `<div class="hm-note">Dark bar = scheduled, coloured bar = done. Gold = everything scheduled that day was done. Dashed grey = rescheduled.</div>`;
   return chart + heat + stats;
 }
 
@@ -369,7 +382,7 @@ $("tp-pane").addEventListener("click", (ev) => {
   t.classList.add("sel");
   const r = $("hm-readout"), d = S.parse(t.dataset.d), x = pgDay(pgGroup, t.dataset.d);
   const label = d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-  if (r) r.textContent = t.dataset.d > S.ymd(new Date()) ? `${label}: not yet` : t.dataset.d === S.ymd(new Date()) ? `${label}: today, counted once the day is over`
+  if (r) r.textContent = x.moved ? "" : t.dataset.d > S.ymd(new Date()) ? `${label}: not yet` : t.dataset.d === S.ymd(new Date()) ? `${label}: today, counted once the day is over`
     : x.sch ? `${label}: ${x.done} of ${x.sch} done` : `${label}: nothing scheduled`;
 });
 

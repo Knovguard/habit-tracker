@@ -164,7 +164,8 @@ function renderHabits(today) {
   const items = state.habits.map((h) => {
     const [s, e] = periodRange(h, today);
     const count = countIn(h, s, e > today ? today : e);    // "as of" the day being shown
-    return { h, count, due: !ghost && dueToday(h, today) && count < h.target };
+    const checked = !!(state.log[S.ymd(today)] || {})[h.id];      // one check today and it drops back to its place
+    return { h, count, due: !ghost && !checked && dueToday(h, today) && count < h.target };
   });
   const groups = [items.filter((x) => x.due), items.filter((x) => !x.due)];
   for (const group of groups) group.forEach(({ h, count, due }, i) => {

@@ -33,10 +33,11 @@
     <button id="ghost-back" type="button">Back to today</button>
   </div>
 
-  <section id="habit-list" class="habits"></section>
   <div id="task-head" class="divide" hidden>TASKS</div>
   <section id="task-list" class="tasks"></section>
-  <div class="listhint">Tap a habit for its graphs. Press and hold to reorder.</div>
+  <div id="habit-head" class="divide" hidden>HABITS</div>
+  <section id="habit-list" class="habits"></section>
+  <div class="listhint">Tap a habit for its graphs. Press and hold to reorder.<br>Swipe a task to move it to another day.</div>
   <div id="empty-hint" class="empty" hidden>No habits yet. Tap <b>+</b> to add your first one.</div>
 </main>
 
@@ -352,6 +353,17 @@
   </div>
 </div>
 
+<div id="rsheet" class="rsheet" hidden>
+  <div class="rcard" role="dialog" aria-label="Reschedule">
+    <h2>Reschedule</h2>
+    <div id="r-sub" class="rsub"></div>
+    <div id="r-days"></div>
+    <label class="rother">Another date 📅<input id="r-date" type="date" aria-label="Pick another date"></label>
+    <div class="rbtns"><button id="r-cancel" type="button">Cancel</button><button id="r-ok" class="pri" type="button" disabled>Move to…</button></div>
+  </div>
+</div>
+
+<div id="undo" class="undo" hidden><span></span><button type="button">Undo</button></div>
 <div id="toast" class="toast" hidden></div>
 
 <script src="exceljs.min.js"></script>
@@ -366,6 +378,7 @@
 <script src="scores.js"></script>
 <script src="life.js"></script>
 <script src="tasks.js"></script>
+<script src="move.js"></script>
 <script src="ui.js"></script>
 <script src="progress.js"></script>
 </body>

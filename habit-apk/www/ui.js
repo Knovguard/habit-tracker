@@ -310,7 +310,11 @@ function barSvg(bars, { kind, base, ghost }) {
   let out = `<svg class="bars" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img"><defs><linearGradient id="gd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3b8"/><stop offset="1" stop-color="#ffd84a"/></linearGradient></defs>`;
   bars.forEach((b, i) => {
     const x = pl + i * bwt + (bwt - bw) / 2;
-    if (b.future) out += `<rect x="${x.toFixed(1)}" y="${H - pb - 3}" width="${bw.toFixed(1)}" height="3" rx="1.5" fill="#28326a" fill-opacity=".55"/>`;
+    if (b.moved) {                                      // rescheduled: dashed grey bar, with the new day above it
+      const hm = ch * .82, y = H - pb - hm;
+      out += `<rect class="mvbar" x="${(x + .5).toFixed(1)}" y="${y.toFixed(1)}" width="${(bw - 1).toFixed(1)}" height="${hm.toFixed(1)}" rx="${rx.toFixed(1)}" fill="rgba(140,146,175,.18)" stroke="#8c92af" stroke-width="1.1" stroke-dasharray="3 3"/>`;
+      if (kind !== "year") out += `<text x="${(x + bw / 2).toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle" style="font-size:${n > 12 ? 7.5 : 10}px;font-weight:700;fill:#b9bed6">${n > 12 ? "" : "› "}${S.parse(b.moved).getDate()}</text>`;
+    } else if (b.future) out += `<rect x="${x.toFixed(1)}" y="${H - pb - 3}" width="${bw.toFixed(1)}" height="3" rx="1.5" fill="#28326a" fill-opacity=".55"/>`;
     else {
       if (ghost && b.sch) { const hs = (b.sch / top) * ch; out += `<rect x="${x.toFixed(1)}" y="${(H - pb - hs).toFixed(1)}" width="${bw.toFixed(1)}" height="${hs.toFixed(1)}" rx="${rx.toFixed(1)}" fill="#242c63"/>`; }
       if (b.v > 0) {
@@ -463,6 +467,10 @@ function describeDay(key) {
 /** One square. `fn(key)` gives {score}. */
 function heatRect(x, y, sz, rx, key, todayKey, nowKey, fn) {
   let fill, cls = "";
+  if (key <= nowKey && fn(key).moved) {          // a rescheduled task day: dashed grey
+    const mark = sz >= 14 ? `<text x="${(x + sz / 2).toFixed(1)}" y="${(y + sz / 2 + 3.8).toFixed(1)}" text-anchor="middle" style="font:700 11px var(--sans);fill:#e6e8f5;pointer-events:none">›</text>` : "";
+    return `<rect class="moved${key === nowKey ? " today" : ""}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${sz.toFixed(1)}" height="${sz.toFixed(1)}" rx="${rx}" fill="${sz >= 14 ? "rgba(140,146,175,.25)" : "#6b7192"}"${sz >= 14 ? ' stroke="#aab0cc" stroke-width="1.2" stroke-dasharray="3 2"' : ""} data-d="${key}"/>${mark}`;
+  }
   if (key > todayKey) fill = HEAT_FUTURE;
   else { const l = heatLevel(fn(key).score); fill = l < 0 ? HEAT_NONE : HEAT[l]; if (l === 3) cls = "gold"; }
   if (key === nowKey) cls += " today";
