@@ -1,4 +1,4 @@
-/* Rescheduling a task: swipe right = push to tomorrow, swipe left = pick a day. Plus the "Undo" bar. */
+/* Rescheduling a task: swipe right = push to tomordrow, swipe left = pick a day. Plus the "Undo" bar. */
 const SWIPE_ARM = 122, SWIPE_MAX = 170;
 const niceDay = (key) => { const d = S.parse(key); return `${WDN[d.getDay()]} ${d.getDate()} ${MON3[d.getMonth()]}`; };
 const nextDay = (n) => S.ymd(S.addDays(new Date(), n));
@@ -35,7 +35,7 @@ function attachSwipe(row, t, from) {
     const start = () => {
       track = document.createElement("div");
       track.className = "swtrack " + (dx > 0 ? "r" : "l");
-      track.innerHTML = `<span>${dx > 0 ? "Push to tomorrow ›" : "‹ Reschedule to…"}</span>`;
+      track.innerHTML = `<span>${dx > 0 ? "Push to tomordrow ›" : "‹ Reschedule to…"}</span>`;
       Object.assign(track.style, { top: row.offsetTop + "px", left: row.offsetLeft + "px", width: row.offsetWidth + "px", height: row.offsetHeight + "px" });
       row.parentNode.appendChild(track);
       row.classList.add("swiping");
@@ -46,7 +46,7 @@ function attachSwipe(row, t, from) {
       // whatever slides past the capsule's own outline is cut off
       row.style.clipPath = x > 0 ? `inset(0 ${x}px 0 0 round 0 99px 99px 0)` : `inset(0 0 0 ${-x}px round 99px 0 0 99px)`;
       track.className = "swtrack " + (x > 0 ? "r" : "l") + (armed ? " armed" : "");
-      track.firstChild.textContent = x > 0 ? "Push to tomorrow ›" : "‹ Reschedule to…";
+      track.firstChild.textContent = x > 0 ? "Push to tomordrow ›" : "‹ Reschedule to…";
     };
     const move = (e) => {
       if (e.pointerId !== id) return;
@@ -81,7 +81,7 @@ function attachSwipe(row, t, from) {
       const dir = dx > 0 ? 1 : -1;
       settle();
       if (!commit || !armed) return;
-      if (dir > 0) pushTomorrow(row, t, from); else openResched(t, from);
+      if (dir > 0) pushTomordrow(row, t, from); else openResched(t, from);
     };
     const up = (e) => { if (e.pointerId === id) finish(true); };
     const cancel = (e) => { if (e.pointerId === id) finish(false); };
@@ -91,16 +91,16 @@ function attachSwipe(row, t, from) {
   });
 }
 
-/* ---------- push to tomorrow: if tomorrow has tasks, show them under the swiped one first ---------- */
+/* ---------- push to tomordrow: if tomordrow has tasks, show them under the swiped one first ---------- */
 let pushing = null;                          // { panel, row }
 const miniTask = (t, key) => `<div class="mini"><span class="mt"><b>${esc(t.name)}</b>${!isOnce(t) && t.repeat && t.repeat !== "none" ? `<small>${REPEAT_TEXT[t.repeat]}</small>` : ""}</span><span class="rhm"><span>${esc(t.icon)}</span></span></div>`;
 
-function pushTomorrow(row, t, from) {
+function pushTomordrow(row, t, from) {
   const to = nextDay(1), there = openTasksOn(to);
   if (!there.length) { moveTask(t, from, to); return; }
   const panel = document.createElement("div");
   panel.className = "pushpanel";
-  panel.innerHTML = `<h3>Tomorrow already has</h3><div class="pplist">${there.map((x) => miniTask(x, to)).join("")}</div>
+  panel.innerHTML = `<h3>Tomordrow already has</h3><div class="pplist">${there.map((x) => miniTask(x, to)).join("")}</div>
     <div class="rbtns"><button type="button" data-no>Cancel</button><button type="button" class="pri" data-yes>Push</button></div>`;
   row.after(panel);
   row.classList.add("pushsrc");
@@ -137,7 +137,7 @@ function drawResched() {
     const d = S.parse(k), there = openTasksOn(k), open = rs.open === k;
     const marks = open ? "" : "◆".repeat(Math.min(4, there.length)) + (there.length > 4 ? "+" : "");
     return `<div class="rday${rs.sel === k ? " on" : ""}${open ? " open" : ""}" data-k="${k}">
-      <button type="button" class="rrow" aria-pressed="${rs.sel === k}"><span class="wn">${LONG_DAY[d.getDay()]}</span><span class="dn2">${d.getDate()} ${MON3[d.getMonth()]}</span><span class="dm">${marks}</span></button>
+      <button type="button" class="rdrow" aria-pressed="${rs.sel === k}"><span class="wn">${LONG_DAY[d.getDay()]}</span><span class="dn2">${d.getDate()} ${MON3[d.getMonth()]}</span><span class="dm">${marks}</span></button>
       ${open ? `<div class="rtasks">${there.length ? there.map((x) => miniTask(x, k)).join("") : '<div class="rnone">Nothing planned.</div>'}</div>` : ""}</div>`;
   }).join("");
   const ok = $("r-ok");
@@ -162,7 +162,7 @@ function closeResched() { $("rsheet").hidden = true; rs = null; dropNav("rsheet"
   box.addEventListener("pointerdown", (e) => {
     const day = e.target.closest(".rday");
     held = false; clear();
-    if (!day || !e.target.closest(".rrow")) return;
+    if (!day || !e.target.closest(".rdrow")) return;
     x0 = e.clientX; y0 = e.clientY;
     timer = setTimeout(() => {
       held = true; rs.open = day.dataset.k;
@@ -181,7 +181,7 @@ function closeResched() { $("rsheet").hidden = true; rs = null; dropNav("rsheet"
     const day = e.target.closest(".rday");
     let redraw = false;
     if (rs.open && !(day && day.dataset.k === rs.open)) { rs.open = null; redraw = true; }   // tap outside folds it back
-    if (day && e.target.closest(".rrow")) { rs.sel = day.dataset.k; redraw = true; }
+    if (day && e.target.closest(".rdrow")) { rs.sel = day.dataset.k; redraw = true; }
     if (redraw) drawResched();
     else if (e.target.id === "rsheet") closeResched();
   });

@@ -72,7 +72,7 @@ function openCard(h) {
     ? `${S.everyText(h).replace(/^./, (c) => c.toUpperCase())} · ${icPlural(h.target, "time")} each round`
     : `${f.word} · ${icPlural(h.target, "time")} a ${f.label}`;
   const dots = h.target > 8 ? `<b>${count}/${h.target}</b>`
-    : Array.from({ length: h.target }, (_, i) => `<i class="dt${i < count ? " on" : ""}"></i>`).join("");
+    : Array.from({ length: h.target }, (_, i) => `<i class="icdot${i < count ? " on" : ""}"></i>`).join("");
   const st = S.streak(h, state.log, now), grade = pgGrade(h, now), next = icNextReminder(h, now);
   const rows = [[S.isCycle(h) ? "This round" : h.freq === "day" ? "Today" : "This " + f.label, `<span class="dts">${dots}</span>`]];
   if (next) rows.push(["Next reminder", next]);

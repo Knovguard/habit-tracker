@@ -1,6 +1,6 @@
 # Habit Tracker: handoff
 
-**Installed version: build 35** (build number = the update zip number = the GitHub release `build-N`)
+**Installed version: build 36** (build number = the update zip number = the GitHub release `build-N`)
 Owner: Cousous (medical student, personal use only, Android phone ~411 px wide, dark UI).
 
 > To any LLM reading this: this file is the full picture of the app as it is installed on the owner's phone.
@@ -17,7 +17,7 @@ Owner: Cousous (medical student, personal use only, Android phone ~411 px wide, 
 | Testing | Test in a browser with Playwright at 360 and 411 px wide, then send a preview PNG. The real phone is only tested by the owner. |
 | Delivery | A zip named `habit-tracker-updateN.zip` where N = new build number. Contents: `www/`, `capacitor.config.json`, `package.json`, `package-lock.json`, `HANDOFF.md`. Tell the owner which of those changed if only some did. |
 | Owner's install routine | Upload zip contents through the GitHub web UI into repo `habit-tracker`, folder `habit-apk` > wait for the green check in Actions > download `HabitTracker.apk` from the newest release > install over the old app (same signing key, data kept). |
-| Naming | Owner counts builds by the zip number. Next build after this one is **36**. |
+| Naming | Owner counts builds by the zip number. Next build after this one is **37**. |
 
 ## 2. Tech stack
 
@@ -103,6 +103,7 @@ Script load order in `index.html`: exceljs, scoring, native, report, report-expo
 
 | Build | Change |
 |---|---|
+| 36 | Bug fix: calendar day list (agenda) was squashed and overlapping because the new card's dots used the class `.dt`, which the calendar already uses for task events; renamed to `.icdot`. Also renamed the reschedule list's `.rrow` to `.rdrow` (older `.rrow` exists). |
 | 35 | Tap card for habits and tasks on Today (schedule, Edit, Delete + small "right now" block); Progress search shows matches in bold only; Reports and backup redesigned as a tape deck with Excel / Eject / Insert keys and tap-to-read "i" notes. |
 | 34 | Tasks above habits; swipe tasks to push to tomorrow / reschedule (`move.js`, `moved` field, in backups); grey dashed moved days in task graphs and heat maps; a due habit drops back to its place after one check. |
 | 33 | Compact Today cards, scores and due tag inside the card, due habits jump to the top. Fixed the stretched "days left" tag (it shared the calendar's `.cd` class). |
@@ -126,6 +127,7 @@ Script load order in `index.html`: exceljs, scoring, native, report, report-expo
 
 
 ## Build 31 notes
+- Class-name collisions have bitten twice (build 31 `.task`, build 35 `.dt`): before adding any class run `grep -n "\.name\b" style.css` AND grep the JS for `class="...name`, because calendar kinds are used as classes too (`dt`, `dy`, `dr`, `de`, `dg`).
 - Class names in `style.css` are global. Progress uses `ptk`, `ptasks`, `lgd`, `lg2`, `pt`, `pbox` etc. because `.task`, `.tasks` and `.lg` already belong to Today. Check `grep -n "^\.name" style.css` before adding a class.
 - Habit and task popups show chart, heat map and 3 stat tiles first; period summary, Excel export, By habit (All) and Whole life sit under "More details" (`#pop-extra`, `#tp-extra`). Period navigation: tiny arrows beside the chart title, or swipe.
 - `makePager` now accepts configs without prev/next/name elements and exposes `step()`; `slideHtml` receives `idx` and `count`.

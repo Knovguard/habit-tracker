@@ -843,15 +843,15 @@ svg.bars .gold, .hm-svg .gold { filter: drop-shadow(0 0 3px rgba(255, 216, 74, .
 .rcard h2 { margin: 0; font: 600 21px var(--serif); }
 .rsub { margin: 2px 0 14px; font-size: 13px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rday { margin-bottom: 5px; border-radius: 22px; background: #0f1538; }
-.rrow { display: flex; align-items: center; width: 100%; padding: 10px 14px; border-radius: 22px; background: none; font: 600 14px var(--sans); color: var(--text); text-align: left; }
-.rrow .wn { width: 100px; flex: none; }
-.rrow .dn2 { opacity: .6; font-weight: 500; white-space: nowrap; }
-.rrow .dm { margin-left: auto; font-size: 9px; letter-spacing: 3px; color: #a99cff; }
+.rdrow { display: flex; align-items: center; width: 100%; padding: 10px 14px; border-radius: 22px; background: none; font: 600 14px var(--sans); color: var(--text); text-align: left; }
+.rdrow .wn { width: 100px; flex: none; }
+.rdrow .dn2 { opacity: .6; font-weight: 500; white-space: nowrap; }
+.rdrow .dm { margin-left: auto; font-size: 9px; letter-spacing: 3px; color: #a99cff; }
 .rday.on { background: var(--moon); }
-.rday.on .rrow { color: var(--ink); }
+.rday.on .rdrow { color: var(--ink); }
 .rday.open { box-shadow: inset 0 0 0 1.5px #a99cff; }
 .rday.open.on { background: #0f1538; }
-.rday.open.on .rrow { background: var(--moon); color: var(--ink); }
+.rday.open.on .rdrow { background: var(--moon); color: var(--ink); }
 .rtasks { padding: 2px 8px 2px; }
 .rnone { padding: 2px 8px 10px; font-size: 13px; color: var(--dim); }
 .rother { position: relative; display: block; margin: 0; text-align: center; padding: 8px; font: 700 13px var(--sans); color: #9fb0ff; }
@@ -888,8 +888,8 @@ svg.bars .gold, .hm-svg .gold { filter: drop-shadow(0 0 3px rgba(255, 216, 74, .
 .ic-stat .dimv { color: var(--dim); font-weight: 500; }
 .ic-stat .late { color: var(--red); }
 .dts { display: inline-flex; gap: 7px; }
-.dt { display: block; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--c); box-sizing: border-box; }
-.dt.on { background: var(--c); }
+.icdot { display: block; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--c); box-sizing: border-box; }
+.icdot.on { background: var(--c); }
 .ic-stat .grade.sm { display: inline-grid; color: var(--ink); }
 .ic-btns { display: flex; gap: 10px; margin-top: 20px; }
 .ic-btns button { padding: 13px 20px; border-radius: 99px; font: 700 15px var(--sans); }
