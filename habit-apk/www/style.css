@@ -973,3 +973,4 @@ svg.bars .gold, .hm-svg .gold { filter: drop-shadow(0 0 3px rgba(255, 216, 74, .
 .hdiv::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .task.soon { opacity: .62; border-style: dashed; align-items: center; }
 .task.soon .stag { flex: none; font: 700 10px var(--sans); letter-spacing: .05em; padding: 6px 10px; border-radius: 99px; color: var(--moon); border: 1px solid rgba(239, 230, 198, .4); white-space: nowrap; margin-right: 12px; }
+.alldone { text-align: center; color: var(--dim); font-size: 13.5px; padding: 18px 0 8px; }

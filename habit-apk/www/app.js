@@ -176,21 +176,24 @@ function renderHabits(today) {
     const checked = !!(state.log[S.ymd(today)] || {})[h.id];      // one check today and it drops back to its place
     const soon = h.created > S.ymd(real);                     // starting day is still ahead
     const dueNow = S.isDaily(h) || dueToday(h, today);        // belongs on this day's list
-    return { h, count, soon, dueNow, due: !soon && !ghost && !checked && dueToday(h, today) && count < h.target,
+    const doneToday = S.isDaily(h) ? count >= h.target : checked;   // finished for the day: leaves the list until tomorrow (the yesterday view keeps it)
+    return { h, count, soon, dueNow, gone: !ghost && !showAllHabits && doneToday && dueNow, due: !soon && !ghost && !checked && dueToday(h, today) && count < h.target,
       tmr: night && !soon && !showAllHabits && !dueNow && dueToday(h, tomorrow) };
   });
   const live = items.filter((x) => !x.soon);
-  habitHidden = live.filter((x) => !x.dueNow && !x.tmr).length;
+  habitHidden = live.filter((x) => (!x.dueNow && !x.tmr) || x.gone).length;
   const groups = [
     { g: "due", rows: live.filter((x) => x.due) },
-    { g: "rest", rows: live.filter((x) => !x.due && !x.tmr && (showAllHabits || x.dueNow)) },
+    { g: "rest", rows: live.filter((x) => !x.due && !x.tmr && !x.gone && (showAllHabits || x.dueNow)) },
     { g: "tmr", rows: live.filter((x) => x.tmr) },
     { g: "lock", rows: items.filter((x) => x.soon) },
   ];
+  const tmrTasks = night && typeof tomorrowTaskRows === "function" ? tomorrowTaskRows() : [];   // tomorrow's tasks join tomorrow's habits, all at the bottom
   let any = false;
   for (const { g, rows } of groups) {
+    if (g === "tmr" && tmrTasks.length) { const d = document.createElement("div"); d.className = "hdiv"; d.textContent = "TOMORROW"; list.appendChild(d); tmrTasks.forEach((r) => list.appendChild(r)); any = true; }
     if (!rows.length) continue;
-    if (g === "tmr") { const d = document.createElement("div"); d.className = "hdiv"; d.textContent = "TOMORROW"; list.appendChild(d); }
+    if (g === "tmr" && !tmrTasks.length) { const d = document.createElement("div"); d.className = "hdiv"; d.textContent = "TOMORROW"; list.appendChild(d); }
     if (g === "lock" && any) { const d = document.createElement("div"); d.className = "hdiv"; list.appendChild(d); }
     any = true;
     rows.forEach(({ h, count, due, soon, tmr }, i) => {
@@ -238,13 +241,20 @@ function renderHabits(today) {
       const c = document.createElement("button");
       c.className = "check" + (i < count ? " on" : "");
       c.setAttribute("aria-label", `${h.name} check ${i + 1}`);
-      c.onclick = () => { adjust(h, i < count ? -1 : 1, today); render(); };
+      c.onclick = () => {
+        adjust(h, i < count ? -1 : 1, today);
+        const [s2, e2] = periodRange(h, today), c2 = countIn(h, s2, e2 > today ? today : e2);
+        const finished = S.isDaily(h) ? c2 >= h.target : !!(state.log[S.ymd(today)] || {})[h.id];
+        render();
+        if (finished && !ghost && !showAllHabits && typeof undoToast === "function") undoToast(`"${h.name}" done`, () => { adjust(h, -1, today); render(); });
+      };
       checks.appendChild(c);
     }
     row.appendChild(checks);
     list.appendChild(row);
     });
   }
+  if (state.habits.length && !list.querySelector(".habit:not(.soon)") && !tmrTasks.length) { const d = document.createElement("div"); d.className = "alldone"; d.textContent = "Nothing left for today."; list.insertBefore(d, list.firstChild); }
   fitHabits();
 }
 /** The HABITS divider carries the "show all" button (only when something is hidden, or the full list is open). */
@@ -257,10 +267,10 @@ function syncHabitHead() {
     b.onclick = () => { showAllHabits = !showAllHabits; render(); };
     head.appendChild(b);
   }
-  b.hidden = !habitHidden && !showAllHabits;
-  b.innerHTML = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M8 6.5h12M8 12h12M8 17.5h12"/><circle cx="4" cy="6.5" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="17.5" r="1" fill="currentColor"/></svg>${showAllHabits ? "DUE ONLY" : `ALL · ${habitHidden} HIDDEN`}`;
+  b.hidden = !state.habits.length;
+  b.innerHTML = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M8 6.5h12M8 12h12M8 17.5h12"/><circle cx="4" cy="6.5" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="17.5" r="1" fill="currentColor"/></svg>${showAllHabits ? "DUE ONLY" : habitHidden ? `ALL · ${habitHidden} HIDDEN` : "ALL HABITS"}`;
   b.setAttribute("aria-pressed", String(showAllHabits));
-  head.hidden = !state.habits.length || ($("task-head").hidden && b.hidden);
+  head.hidden = !state.habits.length;
 }
 
 /** Fit each card to its width: "DUE TODAY" shortens to "DUE" when it would cut the name,

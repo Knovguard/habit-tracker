@@ -80,6 +80,19 @@ function whenText(t, key, overdue) {
   return word ? `<span class="tag">${word}</span>${rep}` : `${DOW3[(S.parse(key).getDay() + 6) % 7]} ${S.parse(key).getDate()} ${MON3[S.parse(key).getMonth()]}${rep}`;
 }
 
+/** After 21:00: faded rows for tomorrow's tasks. They are placed by renderHabits, under the TOMORROW divider at the bottom. */
+function tomorrowTaskRows() {
+  const tmrKey = S.ymd(S.addDays(midnight(new Date()), 1));
+  return tasksOf().filter((t) => taskOccurs(t, tmrKey) && !(t.doneOn || {})[tmrKey]).map((t) => {
+    const row = document.createElement("div");
+    row.className = "task soon";
+    row.innerHTML = `<button class="tmain" type="button"><span class="tt"><b></b><small>Tomorrow</small></span></button><span class="stag">TOMORROW</span>`;
+    row.querySelector("b").textContent = `${t.icon} ${t.name}`;
+    row.querySelector(".tmain").onclick = () => openTaskCard(t, tmrKey);
+    return row;
+  });
+}
+
 /* ---------- Today list ---------- */
 function renderTasks(day) {
   const list = $("task-list");
@@ -91,10 +104,7 @@ function renderTasks(day) {
     if (taskOccurs(t, key)) return ghost || !(t.doneOn || {})[key];
     return isOnce(t) && onceDate(t) < key && !(t.doneOn || {})[onceDate(t)];
   });
-  // after 21:00 tomorrow's tasks show up faded below today's
-  const tmrKey = S.ymd(S.addDays(midnight(new Date()), 1));
-  const tomorrow = !ghost && nightNow() ? tasksOf().filter((t) => taskOccurs(t, tmrKey) && !(t.doneOn || {})[tmrKey]) : [];
-  $("task-head").hidden = !shown.length && !tomorrow.length;
+  $("task-head").hidden = !shown.length;
   $("habit-head").hidden = ($("task-head").hidden) || !state.habits.length;
   list.innerHTML = "";
   shown.forEach((t, i) => {
@@ -126,14 +136,6 @@ function renderTasks(day) {
     if (!ghost && !dn) attachSwipe(row, t, doneKey);
     list.appendChild(row);
   });
-  for (const t of tomorrow) {
-    const row = document.createElement("div");
-    row.className = "task soon";
-    row.innerHTML = `<button class="tmain" type="button"><span class="tt"><b></b><small>Tomorrow</small></span></button><span class="stag">TOMORROW</span>`;
-    row.querySelector("b").textContent = `${t.icon} ${t.name}`;
-    row.querySelector(".tmain").onclick = () => openTaskCard(t, tmrKey);
-    list.appendChild(row);
-  }
 }
 
 /* ---------- task editor ---------- */
