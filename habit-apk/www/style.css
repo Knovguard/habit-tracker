@@ -917,3 +917,38 @@ svg.bars .gold, .hm-svg .gold { filter: drop-shadow(0 0 3px rgba(255, 216, 74, .
 .deck-note { margin-top: 12px; padding: 11px 14px; border-radius: 14px; background: #0f1538; border: 1px solid var(--line); font-size: 13px; line-height: 1.45; color: #c3c9e8; }
 .deck-note[hidden] { display: none; }
 .ic-dia i { font-style: normal; font-size: 19px; line-height: 1; transform: rotate(-45deg); }
+
+/* ===== update 39: start / end / reminder keys in the habit editor ===== */
+.dkeys { display: flex; gap: 10px; margin: 16px 0 4px; }
+.dkc { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 7px; }
+.dkc span { font-size: 11.5px; font-weight: 600; letter-spacing: .02em; color: var(--dim); }
+.kcg { --kc: #3fcf86; } .kcr { --kc: #ff6f76; } .kco { --kc: #ffa24d; }
+.dk { position: relative; width: 100%; height: 60px; border-radius: 16px; display: flex; align-items: center; justify-content: center; color: var(--kc); background: var(--bg); border: 1px solid var(--line); transition: background .15s, box-shadow .15s; }
+.dk.on { background: color-mix(in srgb, var(--kc) 18%, var(--bg)); border-color: var(--kc); box-shadow: inset 0 0 0 1px var(--kc), 0 0 16px color-mix(in srgb, var(--kc) 30%, transparent); }
+.dk.set:not(.on):after { content: ""; position: absolute; top: 8px; right: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--kc); }
+.dk.locked { opacity: .6; }
+.dpan { position: relative; margin: 12px 0 6px; padding: 14px; border-radius: 18px; background: rgba(10, 14, 36, .55); border: 1px solid color-mix(in srgb, var(--kc) 45%, var(--line)); }
+.dpan[hidden] { display: none; }
+.dpan:before { content: ""; position: absolute; top: -6px; width: 10px; height: 10px; transform: translateX(-50%) rotate(45deg); background: #0c1131; border-left: 1px solid color-mix(in srgb, var(--kc) 45%, var(--line)); border-top: 1px solid color-mix(in srgb, var(--kc) 45%, var(--line)); }
+#dp-start:before { left: 16.7%; } #dp-end:before { left: 50%; } #dp-rem:before { left: 83.3%; }
+.dtt { font: 650 14px var(--sans); color: var(--kc); margin-bottom: 10px; }
+.dqs { display: flex; gap: 6px; margin-bottom: 10px; }
+.dqs button { flex: 1; min-width: 0; padding: 8px 2px; font-size: 12.5px; font-weight: 600; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); color: var(--text); white-space: nowrap; }
+.dqs button.on { background: var(--kc); color: var(--ink); border-color: var(--kc); }
+.dmh { display: flex; justify-content: space-between; align-items: center; font-weight: 650; font-size: 14px; margin: 2px 0 6px; }
+.dmh button { width: 34px; height: 30px; font-size: 20px; line-height: 1; color: var(--text); background: none; }
+.dmg { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; font-size: 13px; }
+.dmg span, .dmg button { padding: 7px 0; border-radius: 50%; color: var(--text); font-size: 13px; background: none; }
+.dmg .w { color: var(--dim); font-size: 10px; padding: 2px 0; }
+.dmg .z { color: #4a5489; }
+.dmg .t { box-shadow: inset 0 0 0 1px var(--moon); }
+.dmg .s { background: var(--kc); color: var(--ink); font-weight: 700; }
+.dht { font-size: 12.5px; color: var(--dim); margin-top: 9px; line-height: 1.4; } .dht b { color: var(--text); font-weight: 650; }
+.dclr { margin-top: 8px; padding: 6px 0; font-size: 13px; color: var(--dim); background: none; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
+#dp-rem .switchrow { margin-top: 0; }
+#dp-rem .switch .knob { }
+/* Today: a habit that has not started yet */
+.habit.soon { opacity: .62; border-style: dashed; }
+.habit.soon .stag { flex: none; font: 700 10px var(--sans); letter-spacing: .05em; padding: 6px 10px; border-radius: 99px; color: var(--moon); border: 1px solid rgba(239, 230, 198, .4); white-space: nowrap; margin-right: 2px; }
+.habit.soon .checks { display: flex; align-items: center; }
+.habit.soon .sub b { color: var(--moon); font-weight: 650; }

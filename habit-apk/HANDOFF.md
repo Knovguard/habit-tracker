@@ -1,6 +1,6 @@
 # Athena (formerly Habit Tracker): handoff
 
-**Installed version: build 38** (build number = the update zip number = the GitHub release `build-N`)
+**Installed version: build 39** (build number = the update zip number = the GitHub release `build-N`)
 Owner: Cousous (medical student, personal use only, Android phone ~411 px wide, dark UI).
 
 > To any LLM reading this: this file is the full picture of the app as it is installed on the owner's phone.
@@ -11,13 +11,13 @@ Owner: Cousous (medical student, personal use only, Android phone ~411 px wide, 
 
 | Topic | Rule |
 |---|---|
-| Format of answers | Prefer tables over prose. Only turn a table into text if asked. |
+| Format of answers | Prefer tables over prose. Only turn a table into text if asked. **Keep replies very short: the owner does not read long text.** Only write what the owner must answer (picks, questions) or must do (upload steps, a failure that needs their screenshot). No recaps, no lists of what changed, no explanations of how it works unless asked. Mockups go out as images with a one-line caption. |
 | Design choices | When a look is not obvious, render 3 to 6 mockups as PNG and let the owner pick by letter or number BEFORE building. Owner has rejected "horrible" first guesses several times. |
 | Style words | "subtle and classy", "stylish", small details (tags, dots) should not protrude outside their capsule. Gold/moon cream on deep navy. |
 | Testing | Test in a browser with Playwright at 360 and 411 px wide, then send a preview PNG. The real phone is only tested by the owner. |
 | Delivery | A zip named `habit-tracker-updateN.zip` where N = new build number. Contents: `www/`, `capacitor.config.json`, `package.json`, `package-lock.json`, `HANDOFF.md`. Tell the owner which of those changed if only some did. |
 | Owner's install routine | Upload zip contents through the GitHub web UI into repo `habit-tracker`, folder `habit-apk` > wait for the green check in Actions > download `HabitTracker.apk` from the newest release > install over the old app (same signing key, data kept). |
-| Naming | Owner counts builds by the zip number. Next build after this one is **39**. |
+| Naming | Owner counts builds by the zip number (this one is 39, next is **40**). The GitHub release number (`build-N`) is the Actions run counter and goes up with every single upload or delete, so it is NOT the same number. Check the repo's `HANDOFF.md` for the real version. |
 
 ## 2. Tech stack
 
@@ -50,6 +50,7 @@ Script load order in `index.html`: exceljs, scoring, native, report, report-expo
 | `www/card.js` | The card that opens when a habit or task is tapped on Today (`openCard`, `openTaskCard`) and the "i" notes on the Reports and backup deck. |
 | `www/move.js` | Rescheduling tasks: swipe gesture (`attachSwipe`), push-to-tomorrow panel, Reschedule day list with long-press preview, Undo bar (`undoToast`). |
 | `www/tasks.js` | Tasks, task editor, calendar (small and wide), calendar animation. |
+| `www/dates.js` | The three keys under "How often?" in the habit editor (green starting day, red end date, orange reminder) and the panels that open in the same sheet (`syncDates`, month calendar `dtCalendar`). Needs `form` from `ui.js`. |
 | `www/ui.js` | Habit editor sheet, chart and heatmap builders, period pager, Excel export, backup (Eject / Insert), `showScreen`. |
 | `www/notify.js` | Local notifications for reminders. |
 | `www/report.js`, `report-export.js` | Excel progress report building and export (ExcelJS). |
@@ -61,7 +62,7 @@ Script load order in `index.html`: exceljs, scoring, native, report, report-expo
 | Object | Shape |
 |---|---|
 | State | `{habits, log, archive, tasks, taskLinks}` |
-| Habit | `{id, name, icon, freq: day\|week\|month, every?, anchor?, target, created, notify:{on, times[], items[{wd, nth?, time}]}, deadline?, dlStart?}` |
+| Habit | `{id, name, icon, freq: day\|week\|month, every?, anchor?, target, created (= the starting day, may be in the future), notify:{on, times[], items[{wd, nth?, time}]}, deadline?, dlStart?}` |
 | "Every X" habit | `every` >= 2 and `freq` = the unit. Stretches of X units run back to back from `anchor` (creation day, or the day X or the unit last changed). `target` = times per stretch (max 15). Reminder = `notify.times[0]` on the first day of each stretch (30 scheduled ahead, topped up on every opening). Use `S.isCycle` / `S.isDaily`, never `freq === "day"` alone. |
 | Scoring of "every X" | A stretch counts against you only once its days are over (or its goal is met). Its result is spread evenly over its days, so week / month / year cuts are fair. Longer than 7 days = no week score. Editing a habit into "every X" re-reads its old history in those stretches. |
 | Log | `log[YYYY-MM-DD][habitId] = count` |
@@ -78,7 +79,7 @@ Script load order in `index.html`: exceljs, scoring, native, report, report-expo
 | Today order | TASKS first (ticked tasks leave the list, except in the yesterday view), then HABITS: due weekly/monthly/every-X habits on top until one check is made today, then the rest in saved order. |
 | Reschedule | Swipe a task right (past 122 px) = push to tomorrow; if tomorrow has open tasks they unfold under the task with Cancel / Push. Swipe left = day list (next 6 days + Another date); long-press a day to unfold its tasks, tap outside to fold; tap selects. Undo bar for 5 s. Ticked tasks and the yesterday view cannot be swiped. Only the swiped day's occurrence of a repeating task moves. Moved days show in task graphs as a dashed grey bar with the new date, and in heat maps as a dashed grey square (no text). They count as neither done nor scheduled. |
 | Tasks | Below habits on Today. Glass capsule, rhombus tick on the right, drag to reorder. Overdue one-off tasks stay visible until done. Editor: modes "One day" or "Several days"; a strip of today + 6 days (tap to pick, or to add/remove in Several days) and a date field below for anything further; no today/tomorrow chips, no past days in the strip; repeat Never / Daily / Weekly / Monthly / Yearly. |
-| Editors | Icon area keeps a fixed height and scrolls through themes; small magnifier beside "Icon" searches English words. Habit "How often?" = Daily / Weekly / Monthly / Every…, the last opening two scroll wheels (number, days/weeks/months). |
+| Editors | Icon area keeps a fixed height and scrolls through themes; small magnifier beside "Icon" searches English words. Habit "How often?" = Daily / Weekly / Monthly / Every…, the last opening two scroll wheels (number, days/weeks/months). Under it three keys with captions "starting day" (green play), "end date" (red stop), "reminder" (orange bell). Each opens its panel in the same sheet, one at a time: starting day = quick chips + month calendar (today or later; can only be changed while the habit has not started), end date = chips counted from the starting day + calendar + remove link, reminder = the old switch and times. A small dot on a key means it holds a non-default value. A habit whose starting day is ahead shows on Today as a faded dashed card in its normal place with a date tag instead of check circles (`.habit.soon`), is never "due", and its reminders only start from that day. |
 | Add menu | The floating + opens a menu: new habit or new task. |
 | Calendar (small) | Opened by tapping the moon map on Today. Habit reminder days are tiny dots on TOP of the date number (yellow weekly, red monthly, cream last day of a deadline habit; one dot per habit). Tasks are pink-violet diamonds BELOW the number. Legend, a notice listing habits that have no reminder days (so they cannot appear), and an agenda for the selected day with "Add a task on this day" and "Today". Swipe sideways to change month: the month follows the finger slightly, then drifts and fades to the next (arrows and Today animate the same way). "Every X" habits with reminders show a dot on the first day of each stretch. |
 | Calendar (wide) | Tap the month capsule (shows "Open" / "Close"). Card widens and grows to full height; each day cell lists its tasks first, then habit lines. A small + on the selected day adds a task; tapping a task chip edits it. Animation is staged (fade out, grow the empty card, fade in) to stay smooth. |
@@ -103,6 +104,7 @@ Script load order in `index.html`: exceljs, scoring, native, report, report-expo
 
 | Build | Change |
 |---|---|
+| 39 | Habit editor: three keys (starting day / end date / reminder) with in-sheet panels (`dates.js`). Habits can start on a later day (`created` in the future): faded "Starts ..." card on Today, card shows "Starts", reminders gated to the starting day, end date counted from the starting day. Old "Add an end date" link removed. |
 | 38 | App renamed **Athena** (`appName` in `capacitor.config.json`, page title, manifest, backup file name `Athena backup <date>.json`, report footers, tape-deck label). `appId` stays `com.cousous.habittracker` so it installs over the old app; the APK file is still `HabitTracker.apk`. New icon: realistic full moon (cut-out, transparent) on the dark navy gradient. Sources are `assets/icon-only.png` (moon + navy), `icon-background.png` (navy only) and `icon-foreground.png` (moon on transparent) read by `capacitor-assets`; `www/icons/icon-192.png` and `icon-512.png` are the browser copies. Old backups still restore (they are checked by content, not name). |
 | 36 | Bug fix: calendar day list (agenda) was squashed and overlapping because the new card's dots used the class `.dt`, which the calendar already uses for task events; renamed to `.icdot`. Also renamed the reschedule list's `.rrow` to `.rdrow` (older `.rrow` exists). |
 | 35 | Tap card for habits and tasks on Today (schedule, Edit, Delete + small "right now" block); Progress search shows matches in bold only; Reports and backup redesigned as a tape deck with Excel / Eject / Insert keys and tap-to-read "i" notes. |

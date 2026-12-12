@@ -174,10 +174,18 @@
     </label>
     <div id="f-hint" class="hint"></div>
 
-    <div class="switchrow">
-      <span>Reminders</span>
-      <label class="switch"><input id="f-notify" type="checkbox"><span class="knob"></span></label>
+    <div class="dkeys" id="dkeys">
+      <div class="dkc kcg"><button type="button" class="dk" id="dk-start" aria-label="Starting day"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M7 4.8v14.4a.8.8 0 0 0 1.2.7l11-7.2a.8.8 0 0 0 0-1.4l-11-7.2A.8.8 0 0 0 7 4.8z" fill="currentColor"/></svg></button><span>starting day</span></div>
+      <div class="dkc kcr"><button type="button" class="dk" id="dk-end" aria-label="End date"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="5.5" y="5.5" width="13" height="13" rx="2.6" fill="currentColor"/></svg></button><span>end date</span></div>
+      <div class="dkc kco"><button type="button" class="dk" id="dk-rem" aria-label="Reminder"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></button><span>reminder</span></div>
     </div>
+    <div class="dpan kcg" id="dp-start" hidden></div>
+    <div class="dpan kcr" id="dp-end" hidden></div>
+    <div class="dpan kco" id="dp-rem" hidden>
+      <div class="switchrow">
+        <span>Reminders</span>
+        <label class="switch"><input id="f-notify" type="checkbox"><span class="knob"></span></label>
+      </div>
     <div id="f-notif-box" hidden>
       <div class="field" id="n-label">Notifications per day</div>
       <div class="stepper" id="n-stepper">
@@ -190,19 +198,6 @@
       <div class="hint" id="n-hint">Reminders are sent by the Android app, every day at these times.</div>
     </div>
 
-    <div class="endwrap">
-      <button id="f-end-add" class="linkbtn" type="button">Add an end date</button>
-      <div id="f-end-box" hidden>
-        <div class="field">Last day</div>
-        <input id="f-end" type="date">
-        <div class="chips" id="f-end-chips">
-          <button type="button" data-days="7">1 week</button>
-          <button type="button" data-days="14">2 weeks</button>
-          <button type="button" data-days="30">1 month</button>
-        </div>
-        <div id="f-end-hint" class="hint"></div>
-        <button id="f-end-remove" class="linkbtn" type="button">Remove the end date</button>
-      </div>
     </div>
 
     <div class="row">
@@ -381,6 +376,7 @@
 <script src="tasks.js"></script>
 <script src="move.js"></script>
 <script src="ui.js"></script>
+<script src="dates.js"></script>
 <script src="progress.js"></script>
 <script src="card.js"></script>
 </body>

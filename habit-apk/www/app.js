@@ -156,6 +156,7 @@ function dueToday(h, day) {
     (h.freq === "week" || Notify.nthWeekday(day.getFullYear(), day.getMonth(), x.wd, x.nth).getDate() === day.getDate()));
 }
 
+function soonText(k) { const d = S.parse(k); return `${["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d.getDay()]} ${d.getDate()} ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()]}`; }
 function renderHabits(today) {
   const list = $("habit-list");
   list.innerHTML = "";
@@ -165,14 +166,15 @@ function renderHabits(today) {
     const [s, e] = periodRange(h, today);
     const count = countIn(h, s, e > today ? today : e);    // "as of" the day being shown
     const checked = !!(state.log[S.ymd(today)] || {})[h.id];      // one check today and it drops back to its place
-    return { h, count, due: !ghost && !checked && dueToday(h, today) && count < h.target };
+    const soon = h.created > S.ymd(new Date());               // starting day is still ahead
+    return { h, count, soon, due: !soon && !ghost && !checked && dueToday(h, today) && count < h.target };
   });
   const groups = [items.filter((x) => x.due), items.filter((x) => !x.due)];
-  for (const group of groups) group.forEach(({ h, count, due }, i) => {
+  for (const group of groups) group.forEach(({ h, count, due, soon }, i) => {
     const f = FREQ[h.freq];
     const row = document.createElement("div");
     const left = h.deadline ? daysLeft(h, new Date()) : null;
-    row.className = "habit" + (h.deadline ? " limited" : "") + (left !== null && left <= 0 ? " lastday" : "") + (due ? " due" : "");
+    row.className = "habit" + (h.deadline ? " limited" : "") + (left !== null && left <= 0 ? " lastday" : "") + (due ? " due" : "") + (soon ? " soon" : "");
     row.style.setProperty("--c", f.color);
 
     const main = document.createElement("button");
@@ -182,6 +184,10 @@ function renderHabits(today) {
       <span class="sub">${Math.min(count, h.target)}/${h.target} ${S.isCycle(h) ? "· " + S.everyText(h) : h.freq === "day" ? "today" : "this " + f.label}${left === null ? "" : ` · <b class="lf">${leftText(left)}</b>`}</span>
       <span class="hscores">${habitScoresHtml(h, new Date())}</span></span>`;
     main.querySelector(".name").textContent = h.name;
+    if (soon) {
+      const n = Math.round((S.parse(h.created) - midnight(new Date())) / DAY_MS);
+      main.querySelector(".sub").innerHTML = `<b>Starts ${soonText(h.created)}</b> · ${n === 1 ? "tomorrow" : `in ${n} days`}`;
+    }
     main.onclick = () => { if (suppressClick) { suppressClick = false; return; } openCard(h); };
     // reordering happens among the due habits, or among the others
     main.addEventListener("pointerdown", (ev) => startPress(ev, row, i, {
@@ -198,7 +204,11 @@ function renderHabits(today) {
 
     const checks = document.createElement("div");
     checks.className = "checks";
-    for (let i = 0; i < h.target; i++) {
+    if (soon) {
+      const d = S.parse(h.created);
+      checks.innerHTML = `<span class="stag">${d.getDate()} ${MON3[d.getMonth()].toUpperCase()}</span>`;
+    }
+    for (let i = 0; !soon && i < h.target; i++) {
       const c = document.createElement("button");
       c.className = "check" + (i < count ? " on" : "");
       c.setAttribute("aria-label", `${h.name} check ${i + 1}`);

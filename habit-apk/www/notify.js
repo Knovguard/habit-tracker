@@ -94,7 +94,7 @@ const Notify = (() => {
    *  so nothing keeps firing after they expire even if the app isn't opened. */
   function buildUntilDeadline(h, common, now) {
     const out = [];
-    const [y, m, d] = h.deadline.split("-").map(Number);
+    const [y, m, d] = (h.deadline || Sc.ymd(Sc.addDays(now, 119))).split("-").map(Number);
     const last = new Date(y, m - 1, d, 23, 59, 59);
     const at = (day, t) => { const [hh, mm] = t.split(":").map(Number); const x = new Date(day); x.setHours(hh, mm, 0, 0); return x; };
     const push = (i, k, when) => { if (when > now && k < 128) out.push({ ...common, id: notifId(h.id, i, k), schedule: { at: when.toISOString(), allowWhileIdle: true } }); };
@@ -104,6 +104,7 @@ const Notify = (() => {
     const days = Math.min(120, Math.floor((last - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5) + 1);
     for (let n = 0; n < days; n++) {
       const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + n);
+      if (h.created && Sc.ymd(day) < h.created) continue;           // not started yet
       if (h.freq === "day") {
         times.forEach((t, i) => push(i, n, at(day, t)));
       } else {
@@ -144,7 +145,7 @@ const Notify = (() => {
 
       if (h.every > 1) {
         list.push(...buildCycle(h, common, now));
-      } else if (h.deadline && /^\d{4}-\d{2}-\d{2}$/.test(h.deadline)) {
+      } else if ((h.deadline && /^\d{4}-\d{2}-\d{2}$/.test(h.deadline)) || (h.created && h.created > Sc.ymd(now))) {
         list.push(...buildUntilDeadline(h, common, now));
       } else if (h.freq === "day") {
         (Array.isArray(h.notify.times) ? h.notify.times : []).slice(0, 10).forEach((t, i) => {

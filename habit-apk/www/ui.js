@@ -13,7 +13,7 @@ let editing = null;           // habit being edited, or null when adding
 const EVERY_MAX = { day: 90, week: 52, month: 24 };
 const CYCLE_MAX_TARGET = 15;
 const form = { icon: DEFAULT_ICON, freq: "day", custom: false, every: 3, unit: "week", target: 1, notify: false, times: ["09:00"], items: { week: [], month: [] },
-  endOpen: false, deadline: null };
+  endOpen: false, deadline: null, start: null, startLocked: false, open: null };
 const WD_ORDER = [1, 2, 3, 4, 5, 6, 0];   // Monday first
 const reminderCount = () => (form.custom || form.freq === "day" ? form.times.length : form.items[form.freq].length);
 
@@ -26,11 +26,12 @@ function syncWheels() {
 }
 /** The first day the "every X" count starts from: kept while X and the unit stay the same. */
 function formAnchor() {
-  const kept = editing && editing.every === form.every && editing.freq === form.unit && editing.anchor;
-  return kept || S.ymd(new Date());
+  const kept = editing && editing.created <= S.ymd(new Date()) && editing.every === form.every && editing.freq === form.unit && editing.anchor;
+  return kept || form.start || S.ymd(new Date());
 }
 function everyHint() {
-  const [s, e] = S.roundAt({ freq: form.unit, every: form.every, anchor: formAnchor() }, new Date());
+  const ref = form.start && form.start > S.ymd(new Date()) ? S.parse(form.start) : new Date();
+  const [s, e] = S.roundAt({ freq: form.unit, every: form.every, anchor: formAnchor() }, ref);
   const day = (d) => `${d.getDate()} ${MON3[d.getMonth()]}`;
   const times = form.target === 1 ? "once" : form.target === 2 ? "twice" : `${form.target} times`;
   return `Do it ${times} between ${day(s)} and ${day(e)}, then again every ${form.every} ${form.unit}s.`;
@@ -91,15 +92,7 @@ function syncForm() {
     ? ["", "At what time?", `One reminder on the first day of every ${form.every} ${form.unit}s.`]
     : NOTIF_TEXT[form.freq];
   buildTimes();
-  // end date (kept low-key: just a small link until it is used)
-  $("f-end-add").hidden = form.endOpen;
-  $("f-end-box").hidden = !form.endOpen;
-  $("f-end").value = form.deadline || "";
-  $("f-end").min = S.ymd(new Date());
-  const left = form.deadline ? Math.round((S.parse(form.deadline) - midnight(new Date())) / DAY_MS) : null;
-  $("f-end-hint").textContent = left === null ? "Pick the last day."
-    : left < 0 ? "That date has already passed."
-    : `${left + 1} day${left === 0 ? "" : "s"} in total, ending ${S.parse(form.deadline).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}. It counts down on Today, leaves Today the day after, and stays in your Excel reports.`;
+  if (typeof syncDates === "function") syncDates();
 }
 function openEditor(habit) {
   editing = habit || null;
@@ -119,6 +112,9 @@ function openEditor(habit) {
   ensureItems();
   form.deadline = habit && habit.deadline ? habit.deadline : null;
   form.endOpen = !!form.deadline;
+  form.start = habit ? habit.created : S.ymd(new Date());
+  form.startLocked = !!habit && habit.created <= S.ymd(new Date());
+  form.open = null;
   $("f-delete").hidden = !habit;
   $("sheet").hidden = false;
   habitIcons.open(form.icon);
@@ -178,13 +174,6 @@ function setCount(n) {
 $("n-minus").onclick = () => setCount(reminderCount() - 1);
 $("n-plus").onclick = () => setCount(reminderCount() + 1);
 
-$("f-end-add").onclick = () => { form.endOpen = true; form.deadline = S.ymd(S.addDays(new Date(), 6)); syncForm(); };
-$("f-end-remove").onclick = () => { form.endOpen = false; form.deadline = null; syncForm(); };
-$("f-end").onchange = (e) => { form.deadline = e.target.value || null; syncForm(); };
-document.querySelectorAll("#f-end-chips button").forEach((b) => {
-  b.onclick = () => { form.deadline = S.ymd(S.addDays(new Date(), +b.dataset.days - 1)); syncForm(); };   // today counts as day 1
-});
-
 $("f-cancel").onclick = closeEditor;
 $("sheet").addEventListener("click", (e) => { if (e.target.id === "sheet") closeEditor(); });
 $("fab").onclick = () => { $("addmenu").hidden = !$("addmenu").hidden; };
@@ -199,16 +188,18 @@ $("f-save").onclick = () => {
   const notify = { on: form.notify, times: form.custom ? form.times.slice(0, 1) : form.times.slice(), items: form.custom || freq === "day" ? [] : form.items[freq].map((x) => ({ ...x })) };
   const cycle = form.custom ? { every: form.every, anchor: formAnchor() } : {};
   const todayKey = S.ymd(new Date());
+  form.endOpen = !!form.deadline;
+  const startKey = form.startLocked ? editing.created : (form.start && form.start > todayKey ? form.start : todayKey);
   if (form.endOpen) {
-    if (!form.deadline) { toast("Pick the last day, or remove the end date"); return; }
     if (form.deadline < todayKey) { toast("The last day can't be in the past"); return; }
+    if (form.deadline < startKey) { toast("The last day can't be before the first day"); return; }
   }
-  const end = form.endOpen ? { deadline: form.deadline, dlStart: editing && editing.deadline === form.deadline && editing.dlStart ? editing.dlStart : todayKey } : {};
+  const end = form.endOpen ? { deadline: form.deadline, dlStart: editing && editing.deadline === form.deadline && editing.dlStart && startKey <= todayKey ? editing.dlStart : startKey } : {};
   if (editing) {
     delete editing.deadline; delete editing.dlStart; delete editing.every; delete editing.anchor;
-    Object.assign(editing, { name, icon: form.icon, freq, target: form.target, notify }, cycle, end);
+    Object.assign(editing, { name, icon: form.icon, freq, target: form.target, notify, created: startKey }, cycle, end);
   } else {
-    state.habits.push({ id: uid(), name, icon: form.icon, freq, target: form.target, notify, created: todayKey, ...cycle, ...end });
+    state.habits.push({ id: uid(), name, icon: form.icon, freq, target: form.target, notify, created: startKey, ...cycle, ...end });
   }
   save(); closeEditor(); render(); Notify.sync(state.habits);
 };

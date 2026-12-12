@@ -35,6 +35,7 @@ function icNextReminder(h, now) {
   for (let i = 0; i < 400; i++) {
     const d = S.addDays(midnight(now), i);
     if (h.deadline && S.ymd(d) > h.deadline) return null;
+    if (h.created && S.ymd(d) < h.created) continue;
     if (!dueToday(h, d)) continue;
     const times = S.isCycle(h) ? [(h.notify.times || [])[0]].filter(Boolean)
       : Notify.cleanItems(h.notify.items, h.freq)
@@ -63,6 +64,7 @@ function deleteHabit(h) {
   save(); render(); Notify.sync(state.habits);
   return true;
 }
+function leftText2(k, now) { const n = Math.round((S.parse(k) - midnight(now)) / DAY_MS); return n === 1 ? "tomorrow" : `in ${n} days`; }
 function openCard(h) {
   const now = new Date(), today = midnight(now), f = FREQ[h.freq];
   const [s, e] = periodRange(h, today);
@@ -75,6 +77,7 @@ function openCard(h) {
     : Array.from({ length: h.target }, (_, i) => `<i class="icdot${i < count ? " on" : ""}"></i>`).join("");
   const st = S.streak(h, state.log, now), grade = pgGrade(h, now), next = icNextReminder(h, now);
   const rows = [[S.isCycle(h) ? "This round" : h.freq === "day" ? "Today" : "This " + f.label, `<span class="dts">${dots}</span>`]];
+  if (h.created > S.ymd(now)) rows.unshift(["Starts", `${niceDay(h.created)} · ${leftText2(h.created, now)}`]);
   if (next) rows.push(["Next reminder", next]);
   if (h.deadline) rows.push(["Ends", `${niceDay(h.deadline)} · ${leftText(daysLeft(h, now))}`]);
   rows.push(["Best streak", st.unit === "time" ? `${st.best} in a row` : icPlural(st.best, st.unit)]);
