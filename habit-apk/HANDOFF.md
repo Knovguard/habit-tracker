@@ -1,6 +1,6 @@
-# Habit Tracker: handoff
+# Athena (formerly Habit Tracker): handoff
 
-**Installed version: build 36** (build number = the update zip number = the GitHub release `build-N`)
+**Installed version: build 37** (build number = the update zip number = the GitHub release `build-N`)
 Owner: Cousous (medical student, personal use only, Android phone ~411 px wide, dark UI).
 
 > To any LLM reading this: this file is the full picture of the app as it is installed on the owner's phone.
@@ -17,7 +17,7 @@ Owner: Cousous (medical student, personal use only, Android phone ~411 px wide, 
 | Testing | Test in a browser with Playwright at 360 and 411 px wide, then send a preview PNG. The real phone is only tested by the owner. |
 | Delivery | A zip named `habit-tracker-updateN.zip` where N = new build number. Contents: `www/`, `capacitor.config.json`, `package.json`, `package-lock.json`, `HANDOFF.md`. Tell the owner which of those changed if only some did. |
 | Owner's install routine | Upload zip contents through the GitHub web UI into repo `habit-tracker`, folder `habit-apk` > wait for the green check in Actions > download `HabitTracker.apk` from the newest release > install over the old app (same signing key, data kept). |
-| Naming | Owner counts builds by the zip number. Next build after this one is **37**. |
+| Naming | Owner counts builds by the zip number. Next build after this one is **38**. |
 
 ## 2. Tech stack
 
@@ -103,6 +103,7 @@ Script load order in `index.html`: exceljs, scoring, native, report, report-expo
 
 | Build | Change |
 |---|---|
+| 37 | App renamed **Athena** (`appName` in `capacitor.config.json`, page title, manifest, backup file name `Athena backup <date>.json`, report footers, tape-deck label). `appId` stays `com.cousous.habittracker` so it installs over the old app; the APK file is still `HabitTracker.apk`. New icon: moon over mountains. Sources are `assets/icon-only.png`, `icon-background.png` (same picture) and `icon-foreground.png` (fully transparent) read by `capacitor-assets`; `www/icons/icon-192.png` and `icon-512.png` are the browser copies. Old backups still restore (they are checked by content, not name). |
 | 36 | Bug fix: calendar day list (agenda) was squashed and overlapping because the new card's dots used the class `.dt`, which the calendar already uses for task events; renamed to `.icdot`. Also renamed the reschedule list's `.rrow` to `.rdrow` (older `.rrow` exists). |
 | 35 | Tap card for habits and tasks on Today (schedule, Edit, Delete + small "right now" block); Progress search shows matches in bold only; Reports and backup redesigned as a tape deck with Excel / Eject / Insert keys and tap-to-read "i" notes. |
 | 34 | Tasks above habits; swipe tasks to push to tomorrow / reschedule (`move.js`, `moved` field, in backups); grey dashed moved days in task graphs and heat maps; a due habit drops back to its place after one check. |

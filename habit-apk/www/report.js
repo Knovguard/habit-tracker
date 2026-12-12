@@ -200,7 +200,7 @@ const ReportSheet = (() => {
       paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 1,
       horizontalCentered: true, margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.6, header: 0.3, footer: 0.3 },
     };
-    ws.headerFooter.oddFooter = `&LHabit Tracker&C${label(kind, start)}&RPrinted &D`;
+    ws.headerFooter.oddFooter = `&LAthena&C${label(kind, start)}&RPrinted &D`;
     ws.pageSetup.printArea = `A1:${colLetter(lastCol)}${r}`;
     return { ws, report: rep };
   }

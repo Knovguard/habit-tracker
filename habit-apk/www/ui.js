@@ -725,7 +725,7 @@ function textToBase64(text) {
   return btoa(bin);
 }
 async function eject() {
-  const name = `Habit Tracker backup ${S.ymd(new Date())}.json`;
+  const name = `Athena backup ${S.ymd(new Date())}.json`;
   const json = backupJson();
   if (Native.isNative()) {
     // Android: write the file, then open the share sheet so it can be saved outside the app (Files, Drive...)
@@ -743,9 +743,9 @@ async function eject() {
 /** Validate and clean a backup file's text. Throws an Error with a readable message. */
 function parseBackup(text) {
   let d;
-  try { d = JSON.parse(text); } catch (e) { throw new Error("That file is not a Habit Tracker backup."); }
+  try { d = JSON.parse(text); } catch (e) { throw new Error("That file is not an Athena backup."); }
   if (!d || d.app !== BACKUP_APP || !Array.isArray(d.habits) || !d.log || typeof d.log !== "object") {
-    throw new Error("That file is not a Habit Tracker backup.");
+    throw new Error("That file is not an Athena backup.");
   }
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
   const cleanList = (list) => list

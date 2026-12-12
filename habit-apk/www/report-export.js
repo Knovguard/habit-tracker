@@ -10,7 +10,7 @@ const Report = (() => {
 
   const newBook = () => {
     const wb = new XL.Workbook();
-    wb.creator = "Habit Tracker";
+    wb.creator = "Athena";
     wb.created = new Date();
     return wb;
   };
@@ -107,7 +107,7 @@ const Report = (() => {
       paperSize: 9, orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 0,
       horizontalCentered: true, margins: { left: 0.5, right: 0.5, top: 0.6, bottom: 0.6, header: 0.3, footer: 0.3 },
     };
-    idx.headerFooter.oddFooter = "&LHabit Tracker&CPage &P of &N&RPrinted &D";
+    idx.headerFooter.oddFooter = "&LAthena&CPage &P of &N&RPrinted &D";
     idx.views = [{ showGridLines: false, state: "frozen", ySplit: 2 }];
     return wb;
   }

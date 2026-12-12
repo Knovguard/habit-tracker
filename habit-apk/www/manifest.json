@@ -1,6 +1,6 @@
 {
-  "name": "Habit Tracker",
-  "short_name": "Habits",
+  "name": "Athena",
+  "short_name": "Athena",
   "description": "Track daily, weekly and monthly habits with printable progress reports.",
   "start_url": "./index.html",
   "scope": "./",
