@@ -262,13 +262,13 @@ function syncHabitHead() {
   const head = $("habit-head");
   let b = $("show-all");
   if (!b) {
-    head.innerHTML = '<span>HABITS</span>';
+    head.innerHTML = "";
     b = document.createElement("button"); b.id = "show-all"; b.type = "button"; b.className = "shall";
     b.onclick = () => { showAllHabits = !showAllHabits; render(); };
     head.appendChild(b);
   }
   b.hidden = !state.habits.length;
-  b.innerHTML = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M8 6.5h12M8 12h12M8 17.5h12"/><circle cx="4" cy="6.5" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="17.5" r="1" fill="currentColor"/></svg>${showAllHabits ? "DUE ONLY" : habitHidden ? `ALL · ${habitHidden} HIDDEN` : "ALL HABITS"}`;
+  b.textContent = showAllHabits ? "ALL HABITS" : "DUE HABITS";
   b.setAttribute("aria-pressed", String(showAllHabits));
   head.hidden = !state.habits.length;
 }

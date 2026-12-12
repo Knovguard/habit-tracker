@@ -968,7 +968,7 @@ svg.bars .gold, .hm-svg .gold { filter: drop-shadow(0 0 3px rgba(255, 216, 74, .
 .ncq { margin-top: 12px; padding: 2px 0 2px 14px; border-left: 3px solid var(--moon); font-size: 14.5px; line-height: 1.5; font-style: italic; color: #e8e2cd; }
 .shall { display: inline-flex; align-items: center; gap: 7px; color: var(--dim); font: 600 11px var(--sans); letter-spacing: .06em; padding: 5px 10px; border-radius: 99px; border: 1px solid var(--line); background: rgba(21, 28, 69, .6); }
 .shall[hidden] { display: none; }
-.shall[aria-pressed="true"] { color: var(--moon); border-color: rgba(239, 230, 198, .5); }
+.shall { color: var(--moon); border-color: rgba(239, 230, 198, .5); background: rgba(239, 230, 198, .08); padding: 6px 14px; }
 .hdiv { display: flex; align-items: center; gap: 8px; font: 700 10px var(--sans); letter-spacing: .14em; color: var(--dim); margin: 14px 4px 6px; }
 .hdiv::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .task.soon { opacity: .62; border-style: dashed; align-items: center; }
