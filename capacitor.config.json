@@ -1,0 +1,19 @@
+{
+  "appId": "com.cousous.habittracker",
+  "appName": "Athena",
+  "webDir": "www",
+  "backgroundColor": "#0a0e24",
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_moon",
+      "iconColor": "#3ddc84"
+    },
+    "SystemBars": {
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

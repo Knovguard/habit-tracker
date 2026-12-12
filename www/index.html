@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0e24">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<title>Athena</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============ TODAY SCREEN ============ -->
+<main id="screen-today" class="screen active">
+  <header class="top">
+    <div class="mapwrap" id="mapwrap" role="button" tabindex="0" aria-label="Open calendar">
+      <div id="yearmap" aria-label="Map of the year"></div>
+      <div class="legend"><i class="lg sq"></i>weekday <i class="lg ci"></i>weekend <i class="lg rd"></i>today</div>
+    </div>
+    <div class="datebox">
+      <div id="date-weekday"></div>
+      <div id="date-day"></div>
+      <div id="date-month"></div>
+      <div id="date-doy"></div>
+      <button id="ghost-btn" class="ghostbtn" type="button" aria-pressed="false" aria-label="See yesterday" title="See yesterday">👻</button>
+    </div>
+  </header>
+
+  <div id="ghost-banner" class="ghostbanner" hidden>
+    <span class="gh" aria-hidden="true">👻</span>
+    <div class="gt"><b>Yesterday</b><span id="ghost-date"></span><small>Changes you make here are saved to yesterday.</small></div>
+    <button id="ghost-back" type="button">Back to today</button>
+  </div>
+
+  <div id="task-head" class="divide" hidden>TASKS</div>
+  <section id="task-list" class="tasks"></section>
+  <div id="habit-head" class="divide" hidden>HABITS</div>
+  <section id="habit-list" class="habits"></section>
+  <div class="listhint">Tap a habit for its graphs. Press and hold to reorder.<br>Swipe a task to move it to another day.</div>
+  <div id="empty-hint" class="empty" hidden>No habits yet. Tap <b>+</b> to add your first one.</div>
+</main>
+
+<!-- ============ HABIT DETAIL SCREEN ============ -->
+<main id="screen-detail" class="screen">
+  <div class="dhead">
+    <button id="d-back" aria-label="Back">‹</button>
+    <div class="dtitle"><span id="d-badge" class="badge"></span><div><b id="d-name"></b><span id="d-sub"></span></div></div>
+    <button id="d-edit" class="edit">Edit</button>
+  </div>
+  <div id="d-rem" class="remcard"></div>
+  <div class="seg" id="d-tabs">
+    <button data-tab="weeks" class="on">Week</button>
+    <button data-tab="months">Month</button>
+    <button data-tab="years">Year</button>
+  </div>
+  <div class="pager">
+    <button id="d-prev" aria-label="Previous period">‹</button>
+    <div class="pg-title"><b id="d-pname"></b><span id="d-prange"></span></div>
+    <button id="d-next" aria-label="Next period">›</button>
+  </div>
+  <div id="d-pane" class="pane"><div id="d-slide" class="slide"></div></div>
+  <div class="swipe-hint">Swipe left or right to move between periods</div>
+</main>
+
+<!-- ============ PROGRESS SCREEN ============ -->
+<main id="screen-output" class="screen">
+  <div class="pghead">
+    <h1 class="title">Progress</h1>
+    <div class="pgright">
+      <div class="bwpill" title="Battles won, all habits"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><svg
+  class="lucide lucide-swords"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="m13 19 6-6" />
+  <path d="M14.5 17.5 3.586 6.586A2 2 0 0 1 3 5.172V3h2.172a2 2 0 0 1 1.414.586L17.5 14.5" />
+  <path d="m14.828 6.172 2.586-2.586A2 2 0 0 1 18.828 3H21v2.172a2 2 0 0 1-.586 1.414l-2.586 2.586" />
+  <path d="m16 16 4 4" />
+  <path d="m19 21 2-2" />
+  <path d="m5 14 4 4" />
+  <path d="m5 21-2-2" />
+  <path d="M7.5 16.5 4 20" /></svg><span>Battles won</span><b id="bw-count">0</b></div>
+      <button id="pg-docs" class="xbtn" type="button" aria-label="Excel reports and backup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><svg
+  class="lucide lucide-file-spreadsheet"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+  <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+  <path d="M8 13h2" />
+  <path d="M14 13h2" />
+  <path d="M8 17h2" />
+  <path d="M14 17h2" /></svg></button>
+    </div>
+  </div>
+  <div class="searchbox" id="searchbox">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+    <input id="search" type="search" placeholder="Search habits" autocomplete="off" autocapitalize="off" aria-label="Search">
+    <button id="search-clear" type="button" aria-label="Clear search" hidden>×</button>
+    <button id="tg-tasks" class="tgtasks" type="button" aria-pressed="false" aria-label="Include tasks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><svg
+  class="lucide lucide-diamond"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M2.7 10.3a2.41 2.41 0 0 0 0 3.41l7.59 7.59a2.41 2.41 0 0 0 3.41 0l7.59-7.59a2.41 2.41 0 0 0 0-3.41L13.7 2.71a2.41 2.41 0 0 0-3.41 0Z" /></svg><span>Tasks</span></button>
+  </div>
+  <div id="pg-grid" class="pggrid"></div>
+  <div id="pg-note" class="pgnote"></div>
+</main>
+
+<!-- ============ BOTTOM NAV ============ -->
+<nav class="nav">
+  <button id="nav-today" class="on">Today</button>
+  <button id="fab" class="fab" aria-label="Add habit">+</button>
+  <button id="nav-output">Progress</button>
+</nav>
+
+<!-- ============ ADD / EDIT SHEET ============ -->
+<div id="sheet" class="sheet" hidden>
+  <div class="sheet-card">
+    <h2 id="sheet-title">New habit</h2>
+
+    <label>Name
+      <input id="f-name" type="text" maxlength="30" placeholder="e.g. Stretching" autocomplete="off">
+    </label>
+
+    <div class="ihead">
+      <span>Icon</span>
+      <button id="f-iglass" class="iglass" type="button" aria-label="Search icons"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+      <div id="f-ipill" class="ipill" hidden><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="f-iq" type="search" placeholder="Search in English" autocomplete="off" autocapitalize="off" aria-label="Search icons"><button id="f-iclose" type="button" aria-label="Close search">×</button></div>
+    </div>
+    <div id="f-icons" class="ibox"></div>
+
+    <div class="field">How often?</div>
+    <div class="seg" id="f-freq">
+      <button data-freq="day" class="on">Daily</button>
+      <button data-freq="week">Weekly</button>
+      <button data-freq="month">Monthly</button>
+      <button data-freq="every">Every…</button>
+    </div>
+    <div id="f-wheels" class="wheels" hidden>
+      <div id="f-wn" class="wheel" role="listbox" aria-label="How many"></div>
+      <div id="f-wu" class="wheel" role="listbox" aria-label="Days, weeks or months"></div>
+    </div>
+
+    <label><span id="f-period">Times per day</span>
+      <div class="stepper">
+        <button id="f-minus" type="button">−</button>
+        <output id="f-target">1</output>
+        <button id="f-plus" type="button">+</button>
+      </div>
+    </label>
+    <div id="f-hint" class="hint"></div>
+
+    <div class="switchrow">
+      <span>Reminders</span>
+      <label class="switch"><input id="f-notify" type="checkbox"><span class="knob"></span></label>
+    </div>
+    <div id="f-notif-box" hidden>
+      <div class="field" id="n-label">Notifications per day</div>
+      <div class="stepper" id="n-stepper">
+        <button id="n-minus" type="button">−</button>
+        <output id="n-count">1</output>
+        <button id="n-plus" type="button">+</button>
+      </div>
+      <div class="field" id="n-when" style="margin-top:12px">At what time?</div>
+      <div id="f-times" class="times"></div>
+      <div class="hint" id="n-hint">Reminders are sent by the Android app, every day at these times.</div>
+    </div>
+
+    <div class="endwrap">
+      <button id="f-end-add" class="linkbtn" type="button">Add an end date</button>
+      <div id="f-end-box" hidden>
+        <div class="field">Last day</div>
+        <input id="f-end" type="date">
+        <div class="chips" id="f-end-chips">
+          <button type="button" data-days="7">1 week</button>
+          <button type="button" data-days="14">2 weeks</button>
+          <button type="button" data-days="30">1 month</button>
+        </div>
+        <div id="f-end-hint" class="hint"></div>
+        <button id="f-end-remove" class="linkbtn" type="button">Remove the end date</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <button id="f-delete" class="danger" hidden>Delete</button>
+      <span class="grow"></span>
+      <button id="f-cancel" class="ghost">Cancel</button>
+      <button id="f-save">Save</button>
+    </div>
+  </div>
+</div>
+
+<div id="addmenu" class="addmenu" hidden>
+  <button id="am-task" type="button"><span>✓</span>New task</button>
+  <button id="am-habit" type="button"><span>↻</span>New habit</button>
+</div>
+
+<!-- ============ TASK SHEET ============ -->
+<div id="tsheet" class="sheet tsheet" hidden>
+  <div class="sheet-card">
+    <h2 id="t-title">New task</h2>
+    <label>Task
+      <input id="t-name" type="text" maxlength="40" placeholder="e.g. Submit the form" autocomplete="off">
+    </label>
+    <div class="ihead">
+      <span>Icon</span>
+      <button id="t-iglass" class="iglass" type="button" aria-label="Search icons"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+      <div id="t-ipill" class="ipill" hidden><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="t-iq" type="search" placeholder="Search in English" autocomplete="off" autocapitalize="off" aria-label="Search icons"><button id="t-iclose" type="button" aria-label="Close search">×</button></div>
+    </div>
+    <div id="t-icons" class="ibox"></div>
+    <div class="field">When</div>
+    <div class="seg" id="t-mode">
+      <button data-m="one" class="on">One day</button>
+      <button data-m="many">Several days</button>
+    </div>
+    <div class="field" id="t-daylabel">Day</div>
+    <div id="t-week" class="wkstrip"></div>
+    <label class="datefield"><span id="t-datetext"></span><span aria-hidden="true">📅</span>
+      <input id="t-date" type="date" aria-label="Pick another date">
+    </label>
+    <div id="t-one">
+      <div class="field" style="margin-top:12px">Repeat</div>
+      <div class="seg" id="t-repeat">
+        <button data-r="none" class="on">Never</button>
+        <button data-r="day">Daily</button>
+        <button data-r="week">Weekly</button>
+        <button data-r="month">Monthly</button>
+        <button data-r="year">Yearly</button>
+      </div>
+    </div>
+    <div id="t-many" hidden>
+      <button id="t-adddate" class="wide alt" type="button">＋ Add this day to the list</button>
+      <div id="t-chips" class="dchips"></div>
+    </div>
+    <div id="t-hint" class="hint"></div>
+    <div class="row">
+      <button id="t-delete" class="danger" hidden>Delete</button>
+      <span class="grow"></span>
+      <button id="t-cancel" class="ghost">Cancel</button>
+      <button id="t-save">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ CALENDAR ============ -->
+<div id="cal" class="cal" hidden>
+  <div id="cal-panel" class="calpanel" role="dialog" aria-label="Calendar">
+    <div class="calhead">
+      <button id="cal-title" class="calbtn" type="button" aria-label="Widen or shrink the calendar"><span id="cal-month"></span><i id="cal-tag">Open</i></button>
+      <button id="cal-today" type="button">Today</button>
+      <button id="cal-prev" type="button" aria-label="Previous month">‹</button>
+      <button id="cal-next" type="button" aria-label="Next month">›</button>
+    </div>
+    <div class="caldow"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+    <div id="cal-grid" class="calgrid"></div>
+    <div class="callegend"><span id="cal-lg-days" hidden><i class="dg"></i>Days</span> <i class="dy"></i>Weekly <i class="dr"></i>Monthly <i class="de"></i>Last day <i class="dt"></i>Task</div>
+    <div id="cal-note" class="calnote" hidden></div>
+    <div id="cal-agenda" class="calagenda"></div>
+  </div>
+</div>
+
+<!-- ============ PROGRESS POPUPS ============ -->
+<div id="pop" class="cal pop" hidden>
+  <div id="pop-panel" class="calpanel poppanel" role="dialog" aria-label="Progress details">
+    <div class="phead">
+      <span id="pop-badge" class="pbadge"></span>
+      <div class="pname"><b id="pop-name"></b><span id="pop-sub"></span></div>
+      <button id="pop-close" class="pclose" type="button" aria-label="Close">×</button>
+    </div>
+    <div id="pop-habit">
+      <div class="ptabs" id="out-tabs">
+        <button data-tab="weeks" class="on"></button>
+        <button data-tab="months"></button>
+        <button data-tab="years"></button>
+      </div>
+      <div id="chart-pane" class="pane"><div id="chart-slide" class="slide"></div></div>
+      <button id="pop-more" class="pmore" type="button" aria-expanded="false">More details</button>
+      <div id="pop-extra" hidden>
+        <div id="pop-sum"></div>
+        <button id="btn-export-one" class="wide alt"></button>
+        <div id="pop-life"></div>
+      </div>
+    </div>
+    <div id="pop-task" hidden>
+      <div id="tp-words" class="merged"></div>
+      <div class="ptabs" id="tp-tabs">
+        <button data-tab="weeks" class="on">Week</button>
+        <button data-tab="months">Month</button>
+        <button data-tab="years">Year</button>
+      </div>
+      <div id="tp-pane" class="pane"><div id="tp-slide" class="slide"></div></div>
+      <div class="phint">Hold a group on the grid to merge or split it</div>
+      <button id="tp-more" class="pmore" type="button" aria-expanded="false">More details</button>
+      <div id="tp-extra" hidden></div>
+    </div>
+  </div>
+</div>
+
+<div id="outsheet" class="cal pop" hidden>
+  <div class="calpanel poppanel" role="dialog" aria-label="Excel reports and backup">
+    <div class="phead"><div class="pname"><b>Reports and backup</b><span>Everything you can save out of the app</span></div>
+      <button id="out-close" class="pclose" type="button" aria-label="Close">×</button></div>
+    <div class="deck">
+      <svg class="cassette" viewBox="0 0 312 158" aria-hidden="true"><defs><linearGradient id="cs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3478"/><stop offset="1" stop-color="#12183f"/></linearGradient></defs>
+        <rect x="4" y="4" width="304" height="150" rx="16" fill="url(#cs)" stroke="#3a4690" stroke-width="2"/><rect x="22" y="14" width="268" height="40" rx="8" fill="#efe6c6"/>
+        <text x="156" y="31" text-anchor="middle" font-family="Fraunces,serif" font-weight="600" font-size="15" fill="#101431">Athena</text>
+        <text x="156" y="46" text-anchor="middle" font-family="Figtree,sans-serif" font-weight="600" font-size="10.5" fill="#5a6088" style="letter-spacing:2px">BACKUP · SIDE A</text>
+        <rect x="52" y="60" width="208" height="48" rx="24" fill="#0a0e2c" stroke="#28326a" stroke-width="1.5"/>
+        <g transform="translate(104 84)"><circle r="19" fill="#0a0e2c" stroke="#8ff6ff" stroke-width="2"/><circle r="7" fill="#efe6c6"/><path d="M0-7v-5M0 7v5M-7 0h-5M7 0h5" stroke="#0a0e2c" stroke-width="3"/></g>
+        <g transform="translate(208 84)"><circle r="19" fill="#0a0e2c" stroke="#8ff6ff" stroke-width="2"/><circle r="7" fill="#efe6c6"/><path d="M0-7v-5M0 7v5M-7 0h-5M7 0h5" stroke="#0a0e2c" stroke-width="3"/></g>
+        <path d="M70 154l14-26h144l14 26z" fill="#0a0e2c" stroke="#3a4690"/><circle cx="26" cy="136" r="5" fill="#3a4690"/><circle cx="286" cy="136" r="5" fill="#3a4690"/></svg>
+      <div class="keys">
+        <div class="keywrap"><button id="btn-export-all" class="key kx" type="button"><svg viewBox="0 0 34 34" aria-hidden="true"><rect x="12" y="4" width="18" height="26" rx="2.5" fill="#eafff3"/><g stroke="#1b8a4f" stroke-width="1.4"><path d="M18 11h9M18 17h9M18 23h9M18 4v26"/></g><rect x="2" y="9" width="18" height="20" rx="3" fill="#0b5f35"/><path d="M6.5 14l9 10M15.5 14l-9 10" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>EXCEL</button><button class="ibtn" data-n="x" type="button" aria-label="About Excel export">i</button></div>
+        <div class="keywrap"><button id="btn-eject" class="key ke" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l8 9H4z" fill="#fff"/><rect x="4" y="16" width="16" height="3.5" rx="1" fill="#fff"/></svg>EJECT</button><button class="ibtn" data-n="e" type="button" aria-label="About Eject">i</button></div>
+        <div class="keywrap"><button id="btn-insert" class="key ki" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20l-8-9h16z" fill="#fff"/><rect x="4" y="4.5" width="16" height="3.5" rx="1" fill="#fff"/></svg>INSERT</button><button class="ibtn" data-n="i" type="button" aria-label="About Insert">i</button></div>
+      </div>
+    </div>
+    <div id="deck-note" class="deck-note" hidden></div>
+    <input id="f-insert" type="file" hidden>
+  </div>
+</div>
+
+<div id="gsheet" class="cal pop" hidden>
+  <div class="calpanel poppanel" role="dialog" aria-label="Merge or split task groups">
+    <div class="phead"><span id="gs-badge" class="pbadge task"></span><div class="pname"><b id="gs-name"></b><span id="gs-sub"></span></div>
+      <button id="gs-close" class="pclose" type="button" aria-label="Close">×</button></div>
+    <div id="gs-body"></div>
+  </div>
+</div>
+
+<div id="icard" class="rsheet" hidden><div id="ic-card" class="rcard icard" role="dialog" aria-label="Details"></div></div>
+
+<div id="rsheet" class="rsheet" hidden>
+  <div class="rcard" role="dialog" aria-label="Reschedule">
+    <h2>Reschedule</h2>
+    <div id="r-sub" class="rsub"></div>
+    <div id="r-days"></div>
+    <label class="rother">Another date 📅<input id="r-date" type="date" aria-label="Pick another date"></label>
+    <div class="rbtns"><button id="r-cancel" type="button">Cancel</button><button id="r-ok" class="pri" type="button" disabled>Move to…</button></div>
+  </div>
+</div>
+
+<div id="undo" class="undo" hidden><span></span><button type="button">Undo</button></div>
+<div id="toast" class="toast" hidden></div>
+
+<script src="exceljs.min.js"></script>
+<script src="scoring.js"></script>
+<script src="native.js"></script>
+<script src="report.js"></script>
+<script src="report-export.js"></script>
+<script src="notify.js"></script>
+<script src="icons.js"></script>
+<script src="wheels.js"></script>
+<script src="app.js"></script>
+<script src="scores.js"></script>
+<script src="life.js"></script>
+<script src="tasks.js"></script>
+<script src="move.js"></script>
+<script src="ui.js"></script>
+<script src="progress.js"></script>
+<script src="card.js"></script>
+</body>
+</html>
