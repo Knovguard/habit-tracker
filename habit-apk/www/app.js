@@ -182,7 +182,7 @@ function renderHabits(today) {
       <span class="sub">${Math.min(count, h.target)}/${h.target} ${S.isCycle(h) ? "· " + S.everyText(h) : h.freq === "day" ? "today" : "this " + f.label}${left === null ? "" : ` · <b class="lf">${leftText(left)}</b>`}</span>
       <span class="hscores">${habitScoresHtml(h, new Date())}</span></span>`;
     main.querySelector(".name").textContent = h.name;
-    main.onclick = () => { if (suppressClick) { suppressClick = false; return; } openDetail(h); };
+    main.onclick = () => { if (suppressClick) { suppressClick = false; return; } openCard(h); };
     // reordering happens among the due habits, or among the others
     main.addEventListener("pointerdown", (ev) => startPress(ev, row, i, {
       filter: (el) => el.classList.contains("due") === due,

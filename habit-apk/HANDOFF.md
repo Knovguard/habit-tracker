@@ -1,6 +1,6 @@
 # Habit Tracker: handoff
 
-**Installed version: build 34** (build number = the update zip number = the GitHub release `build-N`)
+**Installed version: build 35** (build number = the update zip number = the GitHub release `build-N`)
 Owner: Cousous (medical student, personal use only, Android phone ~411 px wide, dark UI).
 
 > To any LLM reading this: this file is the full picture of the app as it is installed on the owner's phone.
@@ -17,7 +17,7 @@ Owner: Cousous (medical student, personal use only, Android phone ~411 px wide, 
 | Testing | Test in a browser with Playwright at 360 and 411 px wide, then send a preview PNG. The real phone is only tested by the owner. |
 | Delivery | A zip named `habit-tracker-updateN.zip` where N = new build number. Contents: `www/`, `capacitor.config.json`, `package.json`, `package-lock.json`, `HANDOFF.md`. Tell the owner which of those changed if only some did. |
 | Owner's install routine | Upload zip contents through the GitHub web UI into repo `habit-tracker`, folder `habit-apk` > wait for the green check in Actions > download `HabitTracker.apk` from the newest release > install over the old app (same signing key, data kept). |
-| Naming | Owner counts builds by the zip number. Next build after this one is **35**. |
+| Naming | Owner counts builds by the zip number. Next build after this one is **36**. |
 
 ## 2. Tech stack
 
@@ -32,7 +32,7 @@ Owner: Cousous (medical student, personal use only, Android phone ~411 px wide, 
 | Fonts | Fraunces (serif, titles and numbers), Figtree (sans, UI). Bundled in `www/fonts`. |
 | Colors | bg `#0a0e24`, card `#151c45`, line `#28326a`, text `#f1ecdd`, dim `#8e98c4`, moon `#efe6c6`, ink `#101431`, green `#4ee38f`, yellow `#ffc94a`, red `#ff6370`. Tasks use pink to violet (`#ff9ad5` to `#a99cff`). |
 
-Script load order in `index.html`: exceljs, scoring, native, report, report-export, notify, icons, wheels, app, scores, life, tasks, move, ui, progress.
+Script load order in `index.html`: exceljs, scoring, native, report, report-export, notify, icons, wheels, app, scores, life, tasks, move, ui, progress, card.
 
 ## 3. Files
 
@@ -47,6 +47,7 @@ Script load order in `index.html`: exceljs, scoring, native, report, report-expo
 | `www/scores.js` | Small score tab under each habit row (Week / Month / Year: last period, then projected). |
 | `www/life.js` | "Whole life" section builder (`lifeHtml`, chart, heatmap) shown at the bottom of a habit popup. |
 | `www/progress.js` | Progress grid, search, Tasks mode with English same-meaning grouping, habit and task popups, merge/split sheet, "Reports and backup" overlay. |
+| `www/card.js` | The card that opens when a habit or task is tapped on Today (`openCard`, `openTaskCard`) and the "i" notes on the Reports and backup deck. |
 | `www/move.js` | Rescheduling tasks: swipe gesture (`attachSwipe`), push-to-tomorrow panel, Reschedule day list with long-press preview, Undo bar (`undoToast`). |
 | `www/tasks.js` | Tasks, task editor, calendar (small and wide), calendar animation. |
 | `www/ui.js` | Habit editor sheet, chart and heatmap builders, period pager, Excel export, backup (Eject / Insert), `showScreen`. |
@@ -73,6 +74,7 @@ Script load order in `index.html`: exceljs, scoring, native, report, report-expo
 | Area | Behaviour |
 |---|---|
 | Today | "Every X" habits read `0/1 · every 3 weeks` (owner rejected a "days left" line: do not add one). Colour follows the unit (days green, weeks yellow, months red). Habit rows with count buttons, drag to reorder by long-press. Compact cards (layout "A"): 56 px logo and 32 px circles (owner will not shrink the circles). Inside each card: name, count line (end-date countdown sits on it), then Week / Month / Year scores as `last › projected`, same `›` for all three. Weekly, monthly and "every X" habits get a highlight and a "DUE TODAY" tag beside the name on their reminder day ("DUE" if the name would be cut; if still cut, "DUE" moves to the count line; a long countdown shortens to "5d left"), and jump to the top of the list until their goal is met (saved order unchanged; dragging reorders within the due group or within the rest). |
+| Tap on Today | Opens a centred card (no more habit page): schedule chips (daily times, weekly days + times, monthly nth weekday + time, "every X" first-day time), a "Right now" block (this period's checks, next reminder, end date, best streak, 2-month grade), Edit and Delete (with confirm). Tasks: when (date / repeat / several days), today's status, moved-from, times done, Edit, Delete. The old habit screen (`openDetail`) is no longer reachable from Today. |
 | Today order | TASKS first (ticked tasks leave the list, except in the yesterday view), then HABITS: due weekly/monthly/every-X habits on top until one check is made today, then the rest in saved order. |
 | Reschedule | Swipe a task right (past 122 px) = push to tomorrow; if tomorrow has open tasks they unfold under the task with Cancel / Push. Swipe left = day list (next 6 days + Another date); long-press a day to unfold its tasks, tap outside to fold; tap selects. Undo bar for 5 s. Ticked tasks and the yesterday view cannot be swiped. Only the swiped day's occurrence of a repeating task moves. Moved days show in task graphs as a dashed grey bar with the new date, and in heat maps as a dashed grey square (no text). They count as neither done nor scheduled. |
 | Tasks | Below habits on Today. Glass capsule, rhombus tick on the right, drag to reorder. Overdue one-off tasks stay visible until done. Editor: modes "One day" or "Several days"; a strip of today + 6 days (tap to pick, or to add/remove in Several days) and a date field below for anything further; no today/tomorrow chips, no past days in the strip; repeat Never / Daily / Weekly / Monthly / Yearly. |
@@ -81,9 +83,10 @@ Script load order in `index.html`: exceljs, scoring, native, report, report-expo
 | Calendar (small) | Opened by tapping the moon map on Today. Habit reminder days are tiny dots on TOP of the date number (yellow weekly, red monthly, cream last day of a deadline habit; one dot per habit). Tasks are pink-violet diamonds BELOW the number. Legend, a notice listing habits that have no reminder days (so they cannot appear), and an agenda for the selected day with "Add a task on this day" and "Today". Swipe sideways to change month: the month follows the finger slightly, then drifts and fades to the next (arrows and Today animate the same way). "Every X" habits with reminders show a dot on the first day of each stretch. |
 | Calendar (wide) | Tap the month capsule (shows "Open" / "Close"). Card widens and grows to full height; each day cell lists its tasks first, then habit lines. A small + on the selected day adds a task; tapping a task chip edits it. Animation is staged (fade out, grow the empty card, fade in) to stay smooth. |
 | Title capsule | Font size is `clamp(14px, 10vw - 19.5px, 24px)`, the largest that fits "September 2026" plus the "Close" tag at 360 to 430 px wide; the tag sits right after the month text. Do not shrink it without being asked. |
+| Progress search | The matched letters are shown in bold only (no highlight background). |
 | Progress | 4-column grid of round emoji tiles (the Today icons), "All" first, grade badge = last 60 finished days (black X on light chip if younger), ended habits faded. Header: Battles won pill + Reports and backup icon. Live search (anywhere in name, ignores capitals and accents) with a Tasks toggle. Tapping a tile opens a centred popup (calendar-style blur): Week / Month / Year tabs with last-period grade left and projected grade right, pager, bar chart and heat map (type colours: daily green, weekly yellow, monthly red, tasks purple, All cream; gold = maximum), stats, per-period Excel export, and a "Whole life" section. Ended habits show only Whole life. Tasks mode shows task groups (same meaning, English, offline); popup has done-vs-scheduled chart and heat map, no grades; long-press a group to merge or split. |
 | Back gesture | `@capacitor/app` backButton listener. Order: close open sheet, then close calendar, then Progress popups / overlays (`pop`, `outsheet`, `gsheet`), then Progress goes to Today, and only back on Today exits the app. Browser fallback uses history.pushState. Layers register with `pushNav(id, closeFn)` and `dropNav(id)`. |
-| Backup | "Eject" writes a backup file, "Insert" restores it. |
+| Backup | "Reports and backup" overlay is a tape deck: cassette picture and three keys (Excel, Eject red, Insert blue), each with a small "i"; the explanation appears only after tapping an "i" (tap again to hide). Ids kept: `btn-export-all`, `btn-eject`, `btn-insert`, `f-insert`. Eject writes a backup file, Insert restores it. |
 
 ## 6. Known open points
 
@@ -100,6 +103,7 @@ Script load order in `index.html`: exceljs, scoring, native, report, report-expo
 
 | Build | Change |
 |---|---|
+| 35 | Tap card for habits and tasks on Today (schedule, Edit, Delete + small "right now" block); Progress search shows matches in bold only; Reports and backup redesigned as a tape deck with Excel / Eject / Insert keys and tap-to-read "i" notes. |
 | 34 | Tasks above habits; swipe tasks to push to tomorrow / reschedule (`move.js`, `moved` field, in backups); grey dashed moved days in task graphs and heat maps; a due habit drops back to its place after one check. |
 | 33 | Compact Today cards, scores and due tag inside the card, due habits jump to the top. Fixed the stretched "days left" tag (it shared the calendar's `.cd` class). |
 | 32 | Calendar month change animates (drift + fade). Themed, searchable, scrolling icon picker (258 icons). Task day strip (today + 6 days). "Every X days / weeks / months" habits with scroll wheels. Fixed: manual task group merges/splits were lost on app restart. |

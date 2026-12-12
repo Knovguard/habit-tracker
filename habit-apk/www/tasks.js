@@ -87,7 +87,7 @@ function renderTasks(day) {
     row.innerHTML = `<button class="tmain" type="button"><span class="tt"><b></b><small>${whenText(t, key, overdue)}</small></span></button>
       <button class="rh" type="button" aria-label="${dn ? "Mark as not done" : "Mark as done"}"><span>${dn ? "✓" : esc(t.icon)}</span></button>`;
     row.querySelector("b").textContent = t.name;
-    row.querySelector(".tmain").onclick = () => { if (suppressClick) { suppressClick = false; return; } openTask(t); };
+    row.querySelector(".tmain").onclick = () => { if (suppressClick) { suppressClick = false; return; } openTaskCard(t); };
     row.querySelector(".rh").onclick = () => {
       t.doneOn = t.doneOn || {};
       if (dn) delete t.doneOn[doneKey]; else t.doneOn[doneKey] = true;
