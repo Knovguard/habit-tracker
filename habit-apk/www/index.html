@@ -219,8 +219,10 @@
   <div class="sheet-card">
     <h2 id="t-title">New task</h2>
     <label>Task
-      <input id="t-name" type="text" maxlength="40" placeholder="e.g. Submit the form" autocomplete="off">
+      <span class="nrow"><input id="t-name" type="text" maxlength="40" placeholder="e.g. Submit the form" autocomplete="off">
+      <button id="t-notebtn" class="nbtn" type="button" aria-label="Note"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M14.5 3.5V8H19M9.5 12.5h6M9.5 16h4"/></svg></button></span>
     </label>
+    <textarea id="t-note" class="ntarea" maxlength="500" rows="3" placeholder="Add a note…" hidden></textarea>
     <div class="ihead">
       <span>Icon</span>
       <button id="t-iglass" class="iglass" type="button" aria-label="Search icons"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>

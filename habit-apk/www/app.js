@@ -157,44 +157,69 @@ function dueToday(h, day) {
 }
 
 function soonText(k) { const d = S.parse(k); return `${["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d.getDay()]} ${d.getDate()} ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()]}`; }
+/* Today shows what is due that day: every daily habit plus the weekly / monthly / "every X" habits whose reminder day it is.
+   The rest is one tap away ("show all"). After 21:00 tomorrow's items appear faded. Habits that have not started sit at the very end behind a lock. */
+let showAllHabits = false;
+let habitHidden = 0;
+const nightNow = (d = new Date()) => d.getHours() >= 21;
+const LOCK_ICON = "🔒";
+function tomorrowDay() { return S.addDays(midnight(new Date()), 1); }
 function renderHabits(today) {
   const list = $("habit-list");
   list.innerHTML = "";
   $("empty-hint").hidden = state.habits.length > 0;
+  const real = new Date(), tomorrow = tomorrowDay(), night = !ghost && nightNow(real);
   // weekly / monthly (and "every X") habits that are due today go to the top; the saved order is not changed
   const items = state.habits.map((h) => {
     const [s, e] = periodRange(h, today);
     const count = countIn(h, s, e > today ? today : e);    // "as of" the day being shown
     const checked = !!(state.log[S.ymd(today)] || {})[h.id];      // one check today and it drops back to its place
-    const soon = h.created > S.ymd(new Date());               // starting day is still ahead
-    return { h, count, soon, due: !soon && !ghost && !checked && dueToday(h, today) && count < h.target };
+    const soon = h.created > S.ymd(real);                     // starting day is still ahead
+    const dueNow = S.isDaily(h) || dueToday(h, today);        // belongs on this day's list
+    return { h, count, soon, dueNow, due: !soon && !ghost && !checked && dueToday(h, today) && count < h.target,
+      tmr: night && !soon && !showAllHabits && !dueNow && dueToday(h, tomorrow) };
   });
-  const groups = [items.filter((x) => x.due), items.filter((x) => !x.due)];
-  for (const group of groups) group.forEach(({ h, count, due, soon }, i) => {
+  const live = items.filter((x) => !x.soon);
+  habitHidden = live.filter((x) => !x.dueNow && !x.tmr).length;
+  const groups = [
+    { g: "due", rows: live.filter((x) => x.due) },
+    { g: "rest", rows: live.filter((x) => !x.due && !x.tmr && (showAllHabits || x.dueNow)) },
+    { g: "tmr", rows: live.filter((x) => x.tmr) },
+    { g: "lock", rows: items.filter((x) => x.soon) },
+  ];
+  let any = false;
+  for (const { g, rows } of groups) {
+    if (!rows.length) continue;
+    if (g === "tmr") { const d = document.createElement("div"); d.className = "hdiv"; d.textContent = "TOMORROW"; list.appendChild(d); }
+    if (g === "lock" && any) { const d = document.createElement("div"); d.className = "hdiv"; list.appendChild(d); }
+    any = true;
+    rows.forEach(({ h, count, due, soon, tmr }, i) => {
     const f = FREQ[h.freq];
     const row = document.createElement("div");
     const left = h.deadline ? daysLeft(h, new Date()) : null;
-    row.className = "habit" + (h.deadline ? " limited" : "") + (left !== null && left <= 0 ? " lastday" : "") + (due ? " due" : "") + (soon ? " soon" : "");
+    row.dataset.g = g;
+    row.className = "habit" + (h.deadline ? " limited" : "") + (left !== null && left <= 0 ? " lastday" : "") + (due ? " due" : "") + (soon || tmr ? " soon" : "");
     row.style.setProperty("--c", f.color);
 
     const main = document.createElement("button");
     main.className = "main";
-    main.innerHTML = `<span class="badge">${h.icon}</span>
+    main.innerHTML = `<span class="badge">${soon ? LOCK_ICON : h.icon}</span>
       <span class="info"><span class="nl"><span class="name"></span>${due ? '<span class="duetag">DUE TODAY</span>' : ""}</span>
       <span class="sub">${Math.min(count, h.target)}/${h.target} ${S.isCycle(h) ? "· " + S.everyText(h) : h.freq === "day" ? "today" : "this " + f.label}${left === null ? "" : ` · <b class="lf">${leftText(left)}</b>`}</span>
-      <span class="hscores">${habitScoresHtml(h, new Date())}</span></span>`;
+      ${tmr ? "" : `<span class="hscores">${habitScoresHtml(h, new Date())}</span>`}</span>`;
     main.querySelector(".name").textContent = h.name;
     if (soon) {
       const n = Math.round((S.parse(h.created) - midnight(new Date())) / DAY_MS);
       main.querySelector(".sub").innerHTML = `<b>Starts ${soonText(h.created)}</b> · ${n === 1 ? "tomorrow" : `in ${n} days`}`;
     }
+    if (tmr) main.querySelector(".sub").innerHTML = `<b>${["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][tomorrow.getDay()]}</b> · due tomorrow`;
     main.onclick = () => { if (suppressClick) { suppressClick = false; return; } openCard(h); };
     // reordering happens among the due habits, or among the others
-    main.addEventListener("pointerdown", (ev) => startPress(ev, row, i, {
-      filter: (el) => el.classList.contains("due") === due,
+    if (g === "due" || g === "rest") main.addEventListener("pointerdown", (ev) => startPress(ev, row, i, {
+      filter: (el) => el.dataset.g === g,
       move(from, to) {
-        const all = state.habits, slots = group.map((x) => all.indexOf(x.h)).sort((a, b) => a - b);
-        const order = group.map((x) => x.h); const [m] = order.splice(from, 1); order.splice(to, 0, m);
+        const all = state.habits, slots = rows.map((x) => all.indexOf(x.h)).sort((a, b) => a - b);
+        const order = rows.map((x) => x.h); const [m] = order.splice(from, 1); order.splice(to, 0, m);
         slots.forEach((slot, n) => (all[slot] = order[n]));
         save();
       },
@@ -208,7 +233,8 @@ function renderHabits(today) {
       const d = S.parse(h.created);
       checks.innerHTML = `<span class="stag">${d.getDate()} ${MON3[d.getMonth()].toUpperCase()}</span>`;
     }
-    for (let i = 0; !soon && i < h.target; i++) {
+    if (tmr) checks.innerHTML = '<span class="stag">TOMORROW</span>';
+    for (let i = 0; !soon && !tmr && i < h.target; i++) {
       const c = document.createElement("button");
       c.className = "check" + (i < count ? " on" : "");
       c.setAttribute("aria-label", `${h.name} check ${i + 1}`);
@@ -217,15 +243,31 @@ function renderHabits(today) {
     }
     row.appendChild(checks);
     list.appendChild(row);
-  });
+    });
+  }
   fitHabits();
+}
+/** The HABITS divider carries the "show all" button (only when something is hidden, or the full list is open). */
+function syncHabitHead() {
+  const head = $("habit-head");
+  let b = $("show-all");
+  if (!b) {
+    head.innerHTML = '<span>HABITS</span>';
+    b = document.createElement("button"); b.id = "show-all"; b.type = "button"; b.className = "shall";
+    b.onclick = () => { showAllHabits = !showAllHabits; render(); };
+    head.appendChild(b);
+  }
+  b.hidden = !habitHidden && !showAllHabits;
+  b.innerHTML = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M8 6.5h12M8 12h12M8 17.5h12"/><circle cx="4" cy="6.5" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="17.5" r="1" fill="currentColor"/></svg>${showAllHabits ? "DUE ONLY" : `ALL · ${habitHidden} HIDDEN`}`;
+  b.setAttribute("aria-pressed", String(showAllHabits));
+  head.hidden = !state.habits.length || ($("task-head").hidden && b.hidden);
 }
 
 /** Fit each card to its width: "DUE TODAY" shortens to "DUE" when it would cut the name,
  *  and the score line tightens when many circles leave it little room. */
 function fitHabits() {
   for (const row of $("habit-list").children) {
-    if (!row.offsetWidth) continue;                          // Today is not on screen: refitted when it is
+    if (!row.offsetWidth || !row.classList.contains("habit")) continue;                          // Today is not on screen: refitted when it is
     const tag = row.querySelector(".duetag"), name = row.querySelector(".name"), scores = row.querySelector(".hscores");
     const sub = row.querySelector(".sub"), lf = row.querySelector(".lf");
     const cut = (el) => el.scrollWidth > el.clientWidth;
@@ -242,8 +284,7 @@ function fitHabits() {
       if (cut(name)) tag.textContent = "DUE";
       if (cut(name)) sub.appendChild(tag);
     }
-    scores.classList.remove("tight");
-    if (scores.scrollWidth > scores.clientWidth) scores.classList.add("tight");
+    if (scores) { scores.classList.remove("tight"); if (scores.scrollWidth > scores.clientWidth) scores.classList.add("tight"); }
   }
 }
 if (typeof ResizeObserver === "function") new ResizeObserver(() => fitHabits()).observe($("habit-list"));
@@ -345,13 +386,15 @@ function render() {
   renderHabits(today);
   renderGhost(now, today);
   if (typeof renderTasks === "function") renderTasks(today);
+  syncHabitHead();
   if (typeof renderOutput === "function") renderOutput();
   if (typeof renderDetail === "function") renderDetail();
 }
 
 // the app can stay open past midnight: notice the new day and refresh (this also removes expired habits)
 let lastDay = S.ymd(new Date());
-setInterval(() => { const d = S.ymd(new Date()); if (d !== lastDay) { lastDay = d; render(); } }, 30000);
+let lastNight = nightNow();
+setInterval(() => { const d = S.ymd(new Date()), n = nightNow(); if (d !== lastDay || n !== lastNight) { lastDay = d; lastNight = n; render(); } }, 30000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) render(); });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 

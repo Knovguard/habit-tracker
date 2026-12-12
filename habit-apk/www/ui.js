@@ -184,6 +184,13 @@ document.addEventListener("click", (ev) => { if (!ev.target.closest("#fab, #addm
 $("f-save").onclick = () => {
   const name = $("f-name").value.trim();
   if (!name) { toast("Give your habit a name"); $("f-name").focus(); return; }
+  if ((form.custom || form.freq !== "day") && (!form.notify || !reminderCount())) {   // weekly, monthly and "every X" habits need a reminder day: it is what puts them on Today
+    ensureItems(); form.open = "rem";
+    if (!form.notify) { $("f-notify").checked = true; $("f-notify").onchange({ target: $("f-notify") }); } else syncForm();
+    toast("This habit needs a reminder day. Set one, then save.");
+    setTimeout(() => $("dp-rem").scrollIntoView({ block: "nearest", behavior: "smooth" }), 60);
+    return;
+  }
   const freq = form.custom ? form.unit : form.freq;
   const notify = { on: form.notify, times: form.custom ? form.times.slice(0, 1) : form.times.slice(), items: form.custom || freq === "day" ? [] : form.items[freq].map((x) => ({ ...x })) };
   const cycle = form.custom ? { every: form.every, anchor: formAnchor() } : {};

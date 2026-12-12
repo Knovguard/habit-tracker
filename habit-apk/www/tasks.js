@@ -40,6 +40,21 @@ function plannedOn(t, key) {
   return b.getDate() === Math.min(a.getDate(), S.daysInMonth(b.getFullYear(), b.getMonth()));
 }
 
+/* Notes: one per task per day, never repeated. t.notes = { "YYYY-MM-DD": "text" }, filed under the day the task was planned for
+   (a one-off task always uses its own date, so rescheduling it keeps the note; a moved repeat keeps the note of its original day). */
+const NOTE_MAX = 500;
+function noteKeyFor(t, key) {
+  if (isOnce(t)) return t.date;
+  const m = t.moved || {};
+  return Object.keys(m).find((a) => m[a] === key) || key;
+}
+const noteOf = (t, key) => String((t.notes || {})[noteKeyFor(t, key)] || "");
+function cleanNotes(n) {
+  const out = Object.fromEntries(Object.entries(n && typeof n === "object" ? n : {}).filter(([k, v]) => D_RE.test(k) && typeof v === "string" && v.trim()).map(([k, v]) => [k, v.trim().slice(0, NOTE_MAX)]));
+  return Object.keys(out).length ? { notes: out } : {};
+}
+const NOTE_ICON = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M14.5 3.5V8H19M9.5 12.5h6M9.5 16h4"/></svg>';
+
 /** Clean the tasks of a backup file. */
 function cleanTasks(list) {
   if (!Array.isArray(list)) return [];
@@ -51,6 +66,7 @@ function cleanTasks(list) {
       date: t.date, repeat: TASK_REPEATS.includes(t.repeat) ? t.repeat : "none",
       ...(Array.isArray(t.dates) && t.dates.filter((k) => D_RE.test(k)).length ? { dates: [...new Set(t.dates.filter((k) => D_RE.test(k)))].sort().slice(0, 400), repeat: "none" } : {}),
       ...(Object.keys(cleanMoved(t.moved)).length ? { moved: cleanMoved(t.moved) } : {}),
+      ...cleanNotes(t.notes),
       doneOn: Object.fromEntries(Object.keys(t.doneOn && typeof t.doneOn === "object" ? t.doneOn : {}).filter((k) => D_RE.test(k)).map((k) => [k, true])),
     }));
 }
@@ -75,8 +91,11 @@ function renderTasks(day) {
     if (taskOccurs(t, key)) return ghost || !(t.doneOn || {})[key];
     return isOnce(t) && onceDate(t) < key && !(t.doneOn || {})[onceDate(t)];
   });
-  $("task-head").hidden = !shown.length;
-  $("habit-head").hidden = !shown.length || !state.habits.length;
+  // after 21:00 tomorrow's tasks show up faded below today's
+  const tmrKey = S.ymd(S.addDays(midnight(new Date()), 1));
+  const tomorrow = !ghost && nightNow() ? tasksOf().filter((t) => taskOccurs(t, tmrKey) && !(t.doneOn || {})[tmrKey]) : [];
+  $("task-head").hidden = !shown.length && !tomorrow.length;
+  $("habit-head").hidden = ($("task-head").hidden) || !state.habits.length;
   list.innerHTML = "";
   shown.forEach((t, i) => {
     const overdue = isOnce(t) && onceDate(t) < key;
@@ -87,7 +106,7 @@ function renderTasks(day) {
     row.innerHTML = `<button class="tmain" type="button"><span class="tt"><b></b><small>${whenText(t, key, overdue)}</small></span></button>
       <button class="rh" type="button" aria-label="${dn ? "Mark as not done" : "Mark as done"}"><span>${dn ? "✓" : esc(t.icon)}</span></button>`;
     row.querySelector("b").textContent = t.name;
-    row.querySelector(".tmain").onclick = () => { if (suppressClick) { suppressClick = false; return; } openTaskCard(t); };
+    row.querySelector(".tmain").onclick = () => { if (suppressClick) { suppressClick = false; return; } openTaskCard(t, key); };
     row.querySelector(".rh").onclick = () => {
       t.doneOn = t.doneOn || {};
       if (dn) delete t.doneOn[doneKey]; else t.doneOn[doneKey] = true;
@@ -107,6 +126,14 @@ function renderTasks(day) {
     if (!ghost && !dn) attachSwipe(row, t, doneKey);
     list.appendChild(row);
   });
+  for (const t of tomorrow) {
+    const row = document.createElement("div");
+    row.className = "task soon";
+    row.innerHTML = `<button class="tmain" type="button"><span class="tt"><b></b><small>Tomorrow</small></span></button><span class="stag">TOMORROW</span>`;
+    row.querySelector("b").textContent = `${t.icon} ${t.name}`;
+    row.querySelector(".tmain").onclick = () => openTaskCard(t, tmrKey);
+    list.appendChild(row);
+  }
 }
 
 /* ---------- task editor ---------- */
@@ -162,8 +189,12 @@ $("t-chips").addEventListener("click", (e) => {
   if (b) { tform.dates = tform.dates.filter((k) => k !== b.dataset.rm); syncTaskForm(); }
 });
 $("t-date").addEventListener("click", () => { try { $("t-date").showPicker(); } catch (e) {} });
-function openTask(t, dateKey) {
+function openTask(t, dateKey, occKey) {
   editingTask = t || null;
+  tform.occ = t ? (occKey || (taskOccurs(t, S.ymd(new Date())) ? S.ymd(new Date()) : isOnce(t) ? t.date : (t.dates && t.dates.length ? t.dates[0] : t.date))) : null;
+  const note = t ? noteOf(t, tform.occ) : "";
+  $("t-note").value = note; $("t-note").hidden = !note; $("t-notebtn").classList.toggle("on", !!note);
+  $("t-note").placeholder = t && !isOnce(t) ? `A note for ${niceDay(tform.occ)} only…` : "Add a note…";
   $("t-title").textContent = t ? "Edit task" : "New task";
   $("t-name").value = t ? t.name : "";
   tform.icon = t ? t.icon : TASK_ICON;
@@ -180,6 +211,13 @@ function openTask(t, dateKey) {
   pushNav("tsheet", () => closeTask());
   if (!t) setTimeout(() => $("t-name").focus(), 50);
 }
+$("t-notebtn").onclick = () => {
+  const open = $("t-note").hidden;
+  $("t-note").hidden = !open;
+  $("t-notebtn").classList.toggle("on", open || !!$("t-note").value.trim());
+  if (open) setTimeout(() => $("t-note").focus(), 30);
+};
+$("t-note").addEventListener("input", () => $("t-notebtn").classList.toggle("on", true));
 function closeTask() { $("tsheet").hidden = true; editingTask = null; dropNav("tsheet"); }
 document.querySelectorAll("#t-repeat button").forEach((b) => (b.onclick = () => { tform.repeat = b.dataset.r; syncTaskForm(); }));
 $("t-date").addEventListener("input", () => { tform.picked = true; syncTaskForm(); });
@@ -198,6 +236,7 @@ $("t-save").onclick = () => {
     if (!D_RE.test($("t-date").value)) { toast("Pick a day"); return; }
     data = { name, icon: tform.icon, date: $("t-date").value, repeat: tform.repeat };
   }
+  const noteText = $("t-note").value.trim().slice(0, NOTE_MAX);
   if (editingTask) {
     const t = editingTask, shownDate = isOnce(t) ? onceDate(t) : t.date;
     const same = data.repeat === (t.repeat || "none") && String(data.dates || "") === String(t.dates || "") && (data.dates || data.date === shownDate);
@@ -206,9 +245,14 @@ $("t-save").onclick = () => {
       const today = S.ymd(new Date()), fresh = data.dates || [data.date];
       t.moved = Object.fromEntries(Object.entries(t.moved).filter(([a, b]) => b < today && !fresh.includes(a)));
     }
+    const nk = noteKeyFor(t, tform.occ || data.date);
     delete t.dates; Object.assign(t, data);
+    t.notes = t.notes || {};
+    if (isOnce(t)) { t.notes = noteText ? { [t.date]: noteText } : {}; }
+    else if (noteText) t.notes[nk] = noteText; else delete t.notes[nk];
+    if (!Object.keys(t.notes).length) delete t.notes;
   }
-  else tasksOf().push({ id: uid(), ...data, doneOn: {} });
+  else tasksOf().push({ id: uid(), ...data, ...(noteText ? { notes: { [data.date]: noteText } } : {}), doneOn: {} });
   save(); closeTask(); render(); if (!$("cal").hidden) drawCal();
 };
 $("t-delete").onclick = () => {
@@ -222,7 +266,7 @@ let calMonth = null, calSel = null;     // first day of the shown month, selecte
 /** Everything planned on a day: tasks, weekly / monthly reminders, last days. */
 function eventsOn(key) {
   const d = S.parse(key), out = [];
-  for (const t of tasksOf()) if (taskOccurs(t, key)) out.push({ kind: "task", name: t.name, icon: t.icon, task: t, done: !!(t.doneOn || {})[key], sub: "Task" + (t.repeat !== "none" ? ` · ${REPEAT_TEXT[t.repeat]}` : "") });
+  for (const t of tasksOf()) if (taskOccurs(t, key)) out.push({ kind: "task", name: t.name, icon: t.icon, task: t, note: noteOf(t, key), done: !!(t.doneOn || {})[key], sub: "Task" + (t.repeat !== "none" ? ` · ${REPEAT_TEXT[t.repeat]}` : "") });
   for (const h of state.habits) {
     if (h.deadline === key) out.push({ kind: "end", name: h.name, icon: h.icon, sub: "Last day of this habit" });
     if (S.isDaily(h) || !h.notify || !h.notify.on) continue;
@@ -271,11 +315,16 @@ function drawCal() {
   $("cal-note").innerHTML = lost.length ? `Not on the calendar: <b>${lost.map((h) => esc(h.name)).join(", ")}</b>. ${lost.length === 1 ? "It has" : "They have"} no reminder days. Open ${lost.length === 1 ? "it" : "them"}, tap Edit and switch on Reminders to see ${lost.length === 1 ? "it" : "them"} here.` : "";
   const sd = S.parse(calSel), evs = eventsOn(calSel);
   let ag = `<div class="agh">${WDN[sd.getDay()].toUpperCase()} ${sd.getDate()} ${MON3[sd.getMonth()].toUpperCase()}</div>`;
-  ag += evs.length ? evs.map((e, i) => `<button type="button" class="ev ${DOT[e.kind]}" data-i="${i}"><span class="bar"></span><span class="et"><b>${esc(e.icon)} ${esc(e.name)}</b><small>${e.done ? "Done · " : ""}${esc(e.sub)}</small></span></button>`).join("")
+  ag += evs.length ? evs.map((e, i) => `<button type="button" class="ev ${DOT[e.kind]}" data-i="${i}"><span class="bar"></span><span class="et"><b>${esc(e.icon)} ${esc(e.name)}</b><small>${e.done ? "Done · " : ""}${esc(e.sub)}</small></span>${e.note ? `<span class="ni" data-note="${i}" role="button" tabindex="0" aria-label="Show the note">${NOTE_ICON}</span>` : ""}</button>${e.note ? `<div class="nq" data-nq="${i}" hidden><small>NOTE</small>${esc(e.note)}</div>` : ""}`).join("")
     : `<div class="none">Nothing planned.</div>`;
   ag += `<div class="agfoot"><button type="button" class="addday" id="cal-add">＋ Add a task on this day</button><button type="button" class="addday" id="cal-today2">Today</button></div>`;
   $("cal-agenda").innerHTML = ag;
-  $("cal-agenda").querySelectorAll(".ev[data-i]").forEach((b) => (b.onclick = () => { const e = evs[+b.dataset.i]; if (e.task) openTask(e.task); }));
+  $("cal-agenda").querySelectorAll(".ev[data-i]").forEach((b) => (b.onclick = () => { const e = evs[+b.dataset.i]; if (e.task) openTask(e.task, undefined, calSel); }));
+  $("cal-agenda").querySelectorAll(".ni[data-note]").forEach((n) => (n.onclick = (ev) => {
+    ev.stopPropagation();
+    const q = $("cal-agenda").querySelector(`.nq[data-nq="${n.dataset.note}"]`);
+    q.hidden = !q.hidden; n.classList.toggle("on", !q.hidden);
+  }));
   $("cal-add").onclick = () => openTask(null, calSel);
   $("cal-today2").onclick = goToday;
 }

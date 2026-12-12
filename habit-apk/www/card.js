@@ -96,8 +96,9 @@ function icTaskWhen(t) {
   const txt = { day: "Every day", week: `Every ${LONG_DAY[d.getDay()]}`, month: `Monthly on the ${icOrd(d.getDate())}`, year: `Every year on ${d.getDate()} ${MON3[d.getMonth()]}` }[t.repeat];
   return icLab("WHEN") + icChip(txt);
 }
-function openTaskCard(t) {
+function openTaskCard(t, dayKey) {
   const key = S.ymd(new Date());
+  const note = noteOf(t, dayKey || key);
   const doneN = Object.keys(t.doneOn || {}).length;
   const rows = [];
   const od = isOnce(t) ? onceDate(t) : null;
@@ -113,8 +114,8 @@ function openTaskCard(t) {
   const sub = "Task" + (isOnce(t) ? "" : (t.dates && t.dates.length ? " · several days" : ` · repeats ${REPEAT_TEXT[t.repeat].replace("every ", "")}ly`.replace("dayly", "daily")));
   icBox.style.setProperty("--c", "#a99cff");
   showCard(
-    icHead(`<span class="ic-dia"><span><i>${t.icon}</i></span></span>`, t.name, sub) + icTaskWhen(t) + icLab("RIGHT NOW") + icStat(rows),
-    { edit: () => openTask(t), del: () => {
+    icHead(`<span class="ic-dia"><span><i>${t.icon}</i></span></span>`, t.name, sub) + (note ? `<div class="ncq"><small>NOTE</small>${esc(note).replace(/\n/g, "<br>")}</div>` : "") + icTaskWhen(t) + icLab("RIGHT NOW") + icStat(rows),
+    { edit: () => openTask(t, undefined, dayKey || key), del: () => {
       if (!confirm(`Delete "${t.name}"${!isOnce(t) ? " and all its repeats" : ""}?`)) return false;
       state.tasks = tasksOf().filter((x) => x !== t);
       save(); render(); if (!$("cal").hidden) drawCal();
