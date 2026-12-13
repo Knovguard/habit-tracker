@@ -198,12 +198,12 @@ function renderHabits(today) {
       tmr: night && !soon && !showAllHabits && !dueNow && dueToday(h, tomorrow) };
   });
   const live = items.filter((x) => !x.soon);
-  habitHidden = live.filter((x) => (!x.dueNow && !x.tmr) || x.gone).length;
+  habitHidden = live.filter((x) => (!x.dueNow && !x.tmr) || x.gone).length + items.filter((x) => x.soon).length;
   const groups = [
     { g: "due", rows: live.filter((x) => x.due) },
     { g: "rest", rows: live.filter((x) => !x.due && !x.tmr && !x.gone && (showAllHabits || x.dueNow)) },
     { g: "tmr", rows: live.filter((x) => x.tmr) },
-    { g: "lock", rows: items.filter((x) => x.soon) },
+    { g: "lock", rows: showAllHabits ? items.filter((x) => x.soon) : [] },
   ];
   const tmrTasks = night && typeof tomorrowTaskRows === "function" ? tomorrowTaskRows() : [];   // tomorrow's tasks join tomorrow's habits, all at the bottom
   let any = false;

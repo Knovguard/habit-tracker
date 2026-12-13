@@ -1,6 +1,6 @@
 # Athena (formerly Habit Tracker): handoff
 
-**Installed version: build 44** (build number = the update zip number = the GitHub release `build-N`)
+**Installed version: build 45** (build number = the update zip number = the GitHub release `build-N`)
 Owner: Cousous (medical student, personal use only, Android phone ~411 px wide, dark UI).
 
 > To any LLM reading this: this file is the full picture of the app as it is installed on the owner's phone.
@@ -17,7 +17,7 @@ Owner: Cousous (medical student, personal use only, Android phone ~411 px wide, 
 | Testing | Test in a browser with Playwright at 360 and 411 px wide, then send a preview PNG. The real phone is only tested by the owner. |
 | Delivery | A zip named `habit-tracker-updateN.zip` where N = new build number. Contents: `www/`, `capacitor.config.json`, `package.json`, `package-lock.json`, `HANDOFF.md`. Tell the owner which of those changed if only some did. |
 | Owner's install routine | Upload zip contents through the GitHub web UI into repo `habit-tracker`, folder `habit-apk` > wait for the green check in Actions > download `HabitTracker.apk` from the newest release > install over the old app (same signing key, data kept). |
-| Naming | Owner counts builds by the zip number (this one is 44, next is **45**). The GitHub release number (`build-N`) is the Actions run counter and goes up with every single upload or delete, so it is NOT the same number. Check the repo's `HANDOFF.md` for the real version. |
+| Naming | Owner counts builds by the zip number (this one is 45, next is **46**). The GitHub release number (`build-N`) is the Actions run counter and goes up with every single upload or delete, so it is NOT the same number. Check the repo's `HANDOFF.md` for the real version. |
 
 ## 2. Tech stack
 
@@ -108,6 +108,7 @@ Script load order in `index.html`: exceljs, scoring, native, report, report-expo
 |---|---|
 | 43 | The DUE HABITS / ALL HABITS button has no icon and is lit (cream) in both states. |
 | 44 | Day starts at 04:00 (`appNow()` in `scoring.js` = now minus 4 h; use it, never `new Date()`, for anything day-based; `nightNow` = real 21:00). New habit / new task sheets: page behind no longer moves, drag down from the top closes (`sheetDrag` in `dates.js`), an unsaved new sheet is kept in memory for 60 s (`habitDraft`, `taskDraft`). Weekly / monthly / every-X circles (`circleStates` in `app.js`): checked on an earlier day = sealed filled circle with tick (`.lk`, picked L4), a reminder day that passed unchecked = sealed calm grey-blue disc (`.ms`, picked M6), both untappable; only today's check toggles; earlier checks are changed in the yesterday view. |
+| 45 | Not-started (locked) habits show only under ALL HABITS; the DUE HABITS view hides them (they count toward the button's hidden state). |
 | 42 | The divider above the habits is now only the toggle button: "DUE HABITS" / "ALL HABITS". |
 | 41 | Tomorrow's tasks and habits now sit together under one divider at the bottom (after 21:00). Finished habits leave Today until tomorrow (Undo bar). The show-all button is always visible. |
 | 40 | Task notes (editor icon, task card, calendar icon). Today shows only what is due, with a show-all button; faded tomorrow items from 21:00; not-started habits last with a lock icon; weekly/monthly habits must have a reminder. |
