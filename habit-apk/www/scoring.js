@@ -1,5 +1,8 @@
 /* Pure logic: dates, periods, expected counts, scores and grades.
    Works in the browser (global `Scoring`) and in Node (module.exports). */
+/* The app's day starts at 04:00: until then it still counts as the previous day. */
+const DAY_START_H = 4;
+function appNow() { return new Date(Date.now() - DAY_START_H * 3600000); }
 const Scoring = (() => {
   const GRADES = ["F", "E", "D", "C", "B", "A", "S"];
   const THRESHOLDS = [ ["S", 95], ["A", 85], ["B", 70], ["C", 55], ["D", 40], ["E", 25], ["F", 0] ];

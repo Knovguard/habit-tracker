@@ -35,7 +35,7 @@ function lifeChart(ser, color) {
 
 /* ---------- Heat map across the whole life ---------- */
 function lifeHeat(h, s, e) {
-  const nowKey = S.ymd(new Date());
+  const nowKey = S.ymd(appNow());
   const lead = (s.getDay() + 6) % 7, days = S.diffDays(s, e);
   const cols = Math.ceil((lead + days) / 7), W = 320, left = 14, step = Math.min(34, (W - left) / cols), cell = step - 2;
   const big = cell >= 20, H = 6 + 7 * step;
@@ -55,7 +55,7 @@ function lifeHeat(h, s, e) {
 function lifeHtml(h) {
   lifeHabit = h;
   HEAT = palette(FREQ[h.freq].color);
-  const now = new Date(), f = FREQ[h.freq];
+  const now = appNow(), f = FREQ[h.freq];
   const r = S.lifeReport(h, state.log, now);
   const start = h.created ? S.parse(h.created) : now;
   const last = h.deadline ? S.parse(h.deadline) : now;

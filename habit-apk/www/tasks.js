@@ -73,16 +73,16 @@ function cleanTasks(list) {
 
 function whenText(t, key, overdue) {
   if (overdue) { const o = S.parse(onceDate(t)); return `<span class="tag late">Overdue</span> · ${o.getDate()} ${MON3[o.getMonth()]}`; }
-  if (t.dates && t.dates.length) return (key === S.ymd(new Date()) ? '<span class="tag">Today</span>' : `${DOW3[(S.parse(key).getDay() + 6) % 7]} ${S.parse(key).getDate()} ${MON3[S.parse(key).getMonth()]}`) + ` · ${t.dates.length} days`;
+  if (t.dates && t.dates.length) return (key === S.ymd(appNow()) ? '<span class="tag">Today</span>' : `${DOW3[(S.parse(key).getDay() + 6) % 7]} ${S.parse(key).getDate()} ${MON3[S.parse(key).getMonth()]}`) + ` · ${t.dates.length} days`;
   const rep = !isOnce(t) ? ` · ${REPEAT_TEXT[t.repeat]}` : "";
-  const todayKey = S.ymd(new Date()), tomorrow = S.ymd(S.addDays(new Date(), 1));
-  const word = key === todayKey ? "Today" : key === tomorrow ? "Tomorrow" : key === S.ymd(S.addDays(new Date(), -1)) ? "Yesterday" : "";
+  const todayKey = S.ymd(appNow()), tomorrow = S.ymd(S.addDays(appNow(), 1));
+  const word = key === todayKey ? "Today" : key === tomorrow ? "Tomorrow" : key === S.ymd(S.addDays(appNow(), -1)) ? "Yesterday" : "";
   return word ? `<span class="tag">${word}</span>${rep}` : `${DOW3[(S.parse(key).getDay() + 6) % 7]} ${S.parse(key).getDate()} ${MON3[S.parse(key).getMonth()]}${rep}`;
 }
 
 /** After 21:00: faded rows for tomorrow's tasks. They are placed by renderHabits, under the TOMORROW divider at the bottom. */
 function tomorrowTaskRows() {
-  const tmrKey = S.ymd(S.addDays(midnight(new Date()), 1));
+  const tmrKey = S.ymd(S.addDays(midnight(appNow()), 1));
   return tasksOf().filter((t) => taskOccurs(t, tmrKey) && !(t.doneOn || {})[tmrKey]).map((t) => {
     const row = document.createElement("div");
     row.className = "task soon";
@@ -144,7 +144,7 @@ const tform = { icon: TASK_ICON, repeat: "none", mode: "one", dates: [], picked:
 const taskIcons = makeIconPicker("t", "task", (ic) => { tform.icon = ic; });
 /** Today and the next six days. */
 function drawWeek() {
-  const now = new Date(), many = tform.mode === "many";
+  const now = appNow(), many = tform.mode === "many";
   $("t-week").innerHTML = Array.from({ length: 7 }, (_, i) => {
     const d = S.addDays(now, i), k = S.ymd(d);
     const on = many ? tform.dates.includes(k) : $("t-date").value === k;
@@ -160,7 +160,7 @@ function syncTaskForm() {
   $("t-daylabel").textContent = many ? "Tap days to add or remove them" : "Day";
   drawWeek();
   const v = $("t-date").value, x = D_RE.test(v) ? S.parse(v) : null;
-  $("t-datetext").textContent = x ? `${WDN[x.getDay()]} ${x.getDate()} ${MNAMES[x.getMonth()]}${x.getFullYear() === new Date().getFullYear() ? "" : " " + x.getFullYear()}` : "Pick a date";
+  $("t-datetext").textContent = x ? `${WDN[x.getDay()]} ${x.getDate()} ${MNAMES[x.getMonth()]}${x.getFullYear() === appNow().getFullYear() ? "" : " " + x.getFullYear()}` : "Pick a date";
   const d = $("t-date").value ? S.parse($("t-date").value) : null;
   $("t-hint").textContent = many ? (tform.dates.length ? "" : "Add as many days as you like. The task shows up on each of them.")
     : !d ? "" : tform.repeat === "week" ? `Comes back every ${["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][d.getDay()]}.`
@@ -193,7 +193,7 @@ $("t-chips").addEventListener("click", (e) => {
 $("t-date").addEventListener("click", () => { try { $("t-date").showPicker(); } catch (e) {} });
 function openTask(t, dateKey, occKey) {
   editingTask = t || null;
-  tform.occ = t ? (occKey || (taskOccurs(t, S.ymd(new Date())) ? S.ymd(new Date()) : isOnce(t) ? t.date : (t.dates && t.dates.length ? t.dates[0] : t.date))) : null;
+  tform.occ = t ? (occKey || (taskOccurs(t, S.ymd(appNow())) ? S.ymd(appNow()) : isOnce(t) ? t.date : (t.dates && t.dates.length ? t.dates[0] : t.date))) : null;
   const note = t ? noteOf(t, tform.occ) : "";
   $("t-note").value = note; $("t-note").hidden = !note; $("t-notebtn").classList.toggle("on", !!note);
   $("t-note").placeholder = t && !isOnce(t) ? `A note for ${niceDay(tform.occ)} only…` : "Add a note…";
@@ -203,9 +203,15 @@ function openTask(t, dateKey, occKey) {
   tform.repeat = t ? t.repeat || "none" : "none";
   tform.dates = t && t.dates ? t.dates.slice().sort() : [];
   tform.mode = tform.dates.length ? "many" : "one";
-  $("t-date").value = t && !tform.dates.length ? (isOnce(t) ? onceDate(t) : t.date) : (dateKey || S.ymd(new Date()));
+  $("t-date").value = t && !tform.dates.length ? (isOnce(t) ? onceDate(t) : t.date) : (dateKey || S.ymd(appNow()));
   $("t-delete").hidden = !t;
   tform.picked = false;
+  if (!t && taskDraft && performance.now() - taskDraft.at < 60000) {
+    const d = taskDraft;
+    Object.assign(tform, d.tform); $("t-name").value = d.name; $("t-date").value = d.date;
+    $("t-note").value = d.note; $("t-note").hidden = !d.noteOpen; $("t-notebtn").classList.toggle("on", !!d.note.trim());
+  }
+  taskDraft = null;
   syncTaskForm();
   $("tsheet").hidden = false;
   taskIcons.open(tform.icon);
@@ -220,7 +226,12 @@ $("t-notebtn").onclick = () => {
   if (open) setTimeout(() => $("t-note").focus(), 30);
 };
 $("t-note").addEventListener("input", () => $("t-notebtn").classList.toggle("on", true));
-function closeTask() { $("tsheet").hidden = true; editingTask = null; dropNav("tsheet"); }
+let taskDraft = null;
+function closeTask(saved) {
+  if (!editingTask && !saved && !$("tsheet").hidden) taskDraft = { at: performance.now(), name: $("t-name").value, note: $("t-note").value, noteOpen: !$("t-note").hidden, date: $("t-date").value, tform: JSON.parse(JSON.stringify(tform)) };
+  if (saved) taskDraft = null;
+  $("tsheet").hidden = true; editingTask = null; dropNav("tsheet");
+}
 document.querySelectorAll("#t-repeat button").forEach((b) => (b.onclick = () => { tform.repeat = b.dataset.r; syncTaskForm(); }));
 $("t-date").addEventListener("input", () => { tform.picked = true; syncTaskForm(); });
 $("t-cancel").onclick = closeTask;
@@ -244,7 +255,7 @@ $("t-save").onclick = () => {
     const same = data.repeat === (t.repeat || "none") && String(data.dates || "") === String(t.dates || "") && (data.dates || data.date === shownDate);
     if (same) data.date = t.date;                       // only the name or icon changed: keep the reschedules
     else if (t.moved) {                                 // new schedule: past reschedules stay as history, pending ones go
-      const today = S.ymd(new Date()), fresh = data.dates || [data.date];
+      const today = S.ymd(appNow()), fresh = data.dates || [data.date];
       t.moved = Object.fromEntries(Object.entries(t.moved).filter(([a, b]) => b < today && !fresh.includes(a)));
     }
     const nk = noteKeyFor(t, tform.occ || data.date);
@@ -255,12 +266,12 @@ $("t-save").onclick = () => {
     if (!Object.keys(t.notes).length) delete t.notes;
   }
   else tasksOf().push({ id: uid(), ...data, ...(noteText ? { notes: { [data.date]: noteText } } : {}), doneOn: {} });
-  save(); closeTask(); render(); if (!$("cal").hidden) drawCal();
+  save(); closeTask(true); render(); if (!$("cal").hidden) drawCal();
 };
 $("t-delete").onclick = () => {
   if (!editingTask || !confirm(`Delete "${editingTask.name}"${!isOnce(editingTask) ? " and all its repeats" : ""}?`)) return;
   state.tasks = tasksOf().filter((t) => t !== editingTask);
-  save(); closeTask(); render(); if (!$("cal").hidden) drawCal();
+  save(); closeTask(true); render(); if (!$("cal").hidden) drawCal();
 };
 
 /* ---------- calendar ---------- */
@@ -292,7 +303,7 @@ const DOT = { task: "dt", day: "dg", week: "dy", month: "dr", end: "de" };
 
 let calWide = false;
 function drawCal() {
-  const y = calMonth.getFullYear(), m = calMonth.getMonth(), todayKey = S.ymd(new Date());
+  const y = calMonth.getFullYear(), m = calMonth.getMonth(), todayKey = S.ymd(appNow());
   $("cal-month").textContent = `${MNAMES[m]} ${y}`;
   $("cal-lg-days").hidden = !state.habits.some((h) => S.isCycle(h) && h.freq === "day" && Notify.count(h));
   $("cal-tag").textContent = calWide ? "Close" : "Open";
@@ -348,7 +359,7 @@ function drawWide(y, m, todayKey) {
   g.innerHTML = html;
 }
 function goToday() {
-  const n = new Date(), target = new Date(n.getFullYear(), n.getMonth(), 1);
+  const n = appNow(), target = new Date(n.getFullYear(), n.getMonth(), 1);
   const change = () => { calMonth = target; calSel = S.ymd(n); drawCal(); };
   if (+target === +calMonth) change(); else slideMonth(target > calMonth ? 1 : -1, change);
 }
@@ -414,7 +425,7 @@ function shiftMonth(dir, from) {
 }
 function openCal() {
   calWide = false; $("cal").classList.remove("xl"); $("cal-panel").style.height = "";
-  const now = new Date();
+  const now = appNow();
   calMonth = new Date(now.getFullYear(), now.getMonth(), 1);
   calSel = S.ymd(now);
   drawCal();

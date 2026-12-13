@@ -1,7 +1,7 @@
 /* Rescheduling a task: swipe right = push to tomordrow, swipe left = pick a day. Plus the "Undo" bar. */
 const SWIPE_ARM = 122, SWIPE_MAX = 170;
 const niceDay = (key) => { const d = S.parse(key); return `${WDN[d.getDay()]} ${d.getDate()} ${MON3[d.getMonth()]}`; };
-const nextDay = (n) => S.ymd(S.addDays(new Date(), n));
+const nextDay = (n) => S.ymd(S.addDays(appNow(), n));
 /** Tasks still to do on a day. */
 const openTasksOn = (key) => tasksOf().filter((t) => taskOccurs(t, key) && !(t.doneOn || {})[key]);
 

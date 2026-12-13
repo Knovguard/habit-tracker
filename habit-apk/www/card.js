@@ -31,7 +31,7 @@ icEl.addEventListener("click", (e) => { if (e.target === icEl) closeCard(); });
 /* ---------- habit ---------- */
 function icNextReminder(h, now) {
   if (!h.notify || !h.notify.on || (h.freq === "day" && !S.isCycle(h))) return null;
-  const nowT = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+  const rn = new Date(), nowT = String(rn.getHours()).padStart(2, "0") + ":" + String(rn.getMinutes()).padStart(2, "0");
   for (let i = 0; i < 400; i++) {
     const d = S.addDays(midnight(now), i);
     if (h.deadline && S.ymd(d) > h.deadline) return null;
@@ -66,7 +66,7 @@ function deleteHabit(h) {
 }
 function leftText2(k, now) { const n = Math.round((S.parse(k) - midnight(now)) / DAY_MS); return n === 1 ? "tomorrow" : `in ${n} days`; }
 function openCard(h) {
-  const now = new Date(), today = midnight(now), f = FREQ[h.freq];
+  const now = appNow(), today = midnight(now), f = FREQ[h.freq];
   const [s, e] = periodRange(h, today);
   const count = Math.min(h.target, countIn(h, s, e > today ? today : e));
   const col = f.color;
@@ -97,7 +97,7 @@ function icTaskWhen(t) {
   return icLab("WHEN") + icChip(txt);
 }
 function openTaskCard(t, dayKey) {
-  const key = S.ymd(new Date());
+  const key = S.ymd(appNow());
   const note = noteOf(t, dayKey || key);
   const doneN = Object.keys(t.doneOn || {}).length;
   const rows = [];

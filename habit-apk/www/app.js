@@ -16,7 +16,7 @@ function load() {
     const s = JSON.parse(localStorage.getItem(KEY));
     if (s && Array.isArray(s.habits)) return { habits: s.habits, log: s.log || {}, archive: Array.isArray(s.archive) ? s.archive : [], tasks: Array.isArray(s.tasks) ? s.tasks : [], taskLinks: s.taskLinks && typeof s.taskLinks === "object" ? s.taskLinks : {} };
   } catch (e) {}
-  const t = S.ymd(new Date());
+  const t = S.ymd(appNow());
   return {
     habits: [
       { id: uid(), name: "Brushing teeth", icon: "🪥", freq: "day",   target: 2, created: t },
@@ -80,6 +80,23 @@ function countIn(h, s, e) {
   let n = 0;
   for (let d = new Date(s); d <= e; d = S.addDays(d, 1)) n += (state.log[S.ymd(d)] || {})[h.id] || 0;
   return n;
+}
+/** Circle states for weekly / monthly / every-X habits: "lk" = checked on an earlier day (sealed), "ms" = a reminder day passed
+ *  with no check (sealed, calm), "td" = checked on the day shown (still toggleable), "" = empty. */
+function circleStates(h, today) {
+  const [s, e] = periodRange(h, today), out = [];
+  const tk = S.ymd(today);
+  for (let d = new Date(s); d < today && S.ymd(d) < tk; d = S.addDays(d, 1)) {
+    const c = (state.log[S.ymd(d)] || {})[h.id] || 0;
+    if (c > 0) for (let n = 0; n < c; n++) out.push("lk");
+    else if (S.ymd(d) >= (h.created || "") && dueToday(h, d)) out.push("ms");
+  }
+  const t = (state.log[tk] || {})[h.id] || 0;
+  const locked = out.filter((x) => x === "lk").length;
+  const res = out.slice(0, h.target);
+  for (let n = 0; n < t && res.length < h.target; n++) res.push("td");
+  while (res.length < h.target) res.push("");
+  return res;
 }
 function adjust(h, delta, today) {
   const [s, e] = periodRange(h, today);
@@ -161,14 +178,14 @@ function soonText(k) { const d = S.parse(k); return `${["Sun","Mon","Tue","Wed",
    The rest is one tap away ("show all"). After 21:00 tomorrow's items appear faded. Habits that have not started sit at the very end behind a lock. */
 let showAllHabits = false;
 let habitHidden = 0;
-const nightNow = (d = new Date()) => d.getHours() >= 21;
+const nightNow = (d = appNow()) => d.getHours() >= 21 - DAY_START_H;   // d is already shifted: 21:00 real
 const LOCK_ICON = "🔒";
-function tomorrowDay() { return S.addDays(midnight(new Date()), 1); }
+function tomorrowDay() { return S.addDays(midnight(appNow()), 1); }
 function renderHabits(today) {
   const list = $("habit-list");
   list.innerHTML = "";
   $("empty-hint").hidden = state.habits.length > 0;
-  const real = new Date(), tomorrow = tomorrowDay(), night = !ghost && nightNow(real);
+  const real = appNow(), tomorrow = tomorrowDay(), night = !ghost && nightNow(real);
   // weekly / monthly (and "every X") habits that are due today go to the top; the saved order is not changed
   const items = state.habits.map((h) => {
     const [s, e] = periodRange(h, today);
@@ -199,7 +216,7 @@ function renderHabits(today) {
     rows.forEach(({ h, count, due, soon, tmr }, i) => {
     const f = FREQ[h.freq];
     const row = document.createElement("div");
-    const left = h.deadline ? daysLeft(h, new Date()) : null;
+    const left = h.deadline ? daysLeft(h, appNow()) : null;
     row.dataset.g = g;
     row.className = "habit" + (h.deadline ? " limited" : "") + (left !== null && left <= 0 ? " lastday" : "") + (due ? " due" : "") + (soon || tmr ? " soon" : "");
     row.style.setProperty("--c", f.color);
@@ -209,10 +226,10 @@ function renderHabits(today) {
     main.innerHTML = `<span class="badge">${soon ? LOCK_ICON : h.icon}</span>
       <span class="info"><span class="nl"><span class="name"></span>${due ? '<span class="duetag">DUE TODAY</span>' : ""}</span>
       <span class="sub">${Math.min(count, h.target)}/${h.target} ${S.isCycle(h) ? "· " + S.everyText(h) : h.freq === "day" ? "today" : "this " + f.label}${left === null ? "" : ` · <b class="lf">${leftText(left)}</b>`}</span>
-      ${tmr ? "" : `<span class="hscores">${habitScoresHtml(h, new Date())}</span>`}</span>`;
+      ${tmr ? "" : `<span class="hscores">${habitScoresHtml(h, appNow())}</span>`}</span>`;
     main.querySelector(".name").textContent = h.name;
     if (soon) {
-      const n = Math.round((S.parse(h.created) - midnight(new Date())) / DAY_MS);
+      const n = Math.round((S.parse(h.created) - midnight(appNow())) / DAY_MS);
       main.querySelector(".sub").innerHTML = `<b>Starts ${soonText(h.created)}</b> · ${n === 1 ? "tomorrow" : `in ${n} days`}`;
     }
     if (tmr) main.querySelector(".sub").innerHTML = `<b>${["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][tomorrow.getDay()]}</b> · due tomorrow`;
@@ -237,12 +254,15 @@ function renderHabits(today) {
       checks.innerHTML = `<span class="stag">${d.getDate()} ${MON3[d.getMonth()].toUpperCase()}</span>`;
     }
     if (tmr) checks.innerHTML = '<span class="stag">TOMORROW</span>';
+    const cst = !soon && !tmr && !S.isDaily(h) ? circleStates(h, today) : null;
     for (let i = 0; !soon && !tmr && i < h.target; i++) {
       const c = document.createElement("button");
-      c.className = "check" + (i < count ? " on" : "");
+      const st = cst ? cst[i] : (i < count ? "td" : "");
+      c.className = "check" + (st === "td" || (!cst && i < count) ? " on" : "") + (st === "lk" ? " on lk" : "") + (st === "ms" ? " ms" : "");
       c.setAttribute("aria-label", `${h.name} check ${i + 1}`);
-      c.onclick = () => {
-        adjust(h, i < count ? -1 : 1, today);
+      if (st === "lk" || st === "ms") { c.tabIndex = -1; c.setAttribute("aria-disabled", "true"); c.onclick = (ev) => ev.stopPropagation(); c.dataset.sealed = st; }
+      else c.onclick = () => {
+        adjust(h, st === "td" ? -1 : 1, today);
         const [s2, e2] = periodRange(h, today), c2 = countIn(h, s2, e2 > today ? today : e2);
         const finished = S.isDaily(h) ? c2 >= h.target : !!(state.log[S.ymd(today)] || {})[h.id];
         render();
@@ -383,7 +403,7 @@ $("ghost-btn").onclick = () => setGhost(!ghost);
 $("ghost-back").onclick = () => setGhost(false);
 
 function render() {
-  const now = new Date();
+  const now = appNow();
   const gone = purgeExpired(now);
   if (gone.length) {
     toast(gone.length === 1 ? `"${gone[0].name}" has ended. It stays in your Excel reports.` : `${gone.length} habits have ended. They stay in your Excel reports.`);
@@ -402,9 +422,9 @@ function render() {
 }
 
 // the app can stay open past midnight: notice the new day and refresh (this also removes expired habits)
-let lastDay = S.ymd(new Date());
+let lastDay = S.ymd(appNow());
 let lastNight = nightNow();
-setInterval(() => { const d = S.ymd(new Date()), n = nightNow(); if (d !== lastDay || n !== lastNight) { lastDay = d; lastNight = n; render(); } }, 30000);
+setInterval(() => { const d = S.ymd(appNow()), n = nightNow(); if (d !== lastDay || n !== lastNight) { lastDay = d; lastNight = n; render(); } }, 30000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) render(); });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 

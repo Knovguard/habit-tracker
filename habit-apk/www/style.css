@@ -974,3 +974,12 @@ svg.bars .gold, .hm-svg .gold { filter: drop-shadow(0 0 3px rgba(255, 216, 74, .
 .task.soon { opacity: .62; border-style: dashed; align-items: center; }
 .task.soon .stag { flex: none; font: 700 10px var(--sans); letter-spacing: .05em; padding: 6px 10px; border-radius: 99px; color: var(--moon); border: 1px solid rgba(239, 230, 198, .4); white-space: nowrap; margin-right: 12px; }
 .alldone { text-align: center; color: var(--dim); font-size: 13.5px; padding: 18px 0 8px; }
+
+/* update 44: sealed circles (checked on an earlier day / missed reminder day) */
+.check.lk { background: var(--c); box-shadow: none; position: relative; cursor: default; }
+.check.lk::after { content: "✓"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  color: var(--ink); font-size: 16px; font-weight: 800; line-height: 1; }
+.check.lk:active, .check.ms:active { transform: none; }
+.check.ms { border-color: transparent; background: rgba(142,152,196,.2); box-shadow: none; cursor: default; }
+.sheet { overscroll-behavior: contain; touch-action: pan-y; }
+.sheet-card { overscroll-behavior: contain; }

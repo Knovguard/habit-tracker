@@ -173,7 +173,7 @@ function pgTaskCell(g, q) {
 }
 
 function pgDraw() {
-  const now = new Date(), todayKey = S.ymd(now), q = $("search").value;
+  const now = appNow(), todayKey = S.ymd(now), q = $("search").value;
   let battles = 0;
   for (const rec of Object.values(state.log)) for (const n of Object.values(rec)) battles += n;
   $("bw-count").textContent = battles;
@@ -268,7 +268,7 @@ $("tp-more").onclick = () => { pgMore($("tp-more"), $("tp-extra"), $("tp-extra")
 function openHabitPop(id) {
   const h = id ? allHabits().find((x) => x.id === id) : null;
   if (id && !h) return;
-  const now = new Date();
+  const now = appNow();
   const ended = !!h && !state.habits.some((x) => x.id === id);
   progressHabitId = ended ? null : id;
   $("pop-habit").hidden = false;
@@ -320,7 +320,7 @@ function pgGroupFirst(g) {
     const d = S.parse(k);
     if (!first || d < first) first = d;
   }
-  const now = new Date();
+  const now = appNow();
   return !first || first > now ? now : first;
 }
 
@@ -382,7 +382,7 @@ $("tp-pane").addEventListener("click", (ev) => {
   t.classList.add("sel");
   const r = $("hm-readout"), d = S.parse(t.dataset.d), x = pgDay(pgGroup, t.dataset.d);
   const label = d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-  if (r) r.textContent = x.moved ? "" : t.dataset.d > S.ymd(new Date()) ? `${label}: not yet` : t.dataset.d === S.ymd(new Date()) ? `${label}: today, counted once the day is over`
+  if (r) r.textContent = x.moved ? "" : t.dataset.d > S.ymd(appNow()) ? `${label}: not yet` : t.dataset.d === S.ymd(appNow()) ? `${label}: today, counted once the day is over`
     : x.sch ? `${label}: ${x.done} of ${x.sch} done` : `${label}: nothing scheduled`;
 });
 

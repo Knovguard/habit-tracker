@@ -3,7 +3,7 @@
 const DT_LONG_MON = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 const DT_LONG_DAY = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 const dtNice = (k, long) => { const d = S.parse(k); return `${long ? DT_LONG_DAY[d.getDay()] : DOW3[(d.getDay() + 6) % 7]} ${d.getDate()} ${long ? DT_LONG_MON[d.getMonth()] : MON3[d.getMonth()]}`; };
-const dtTodayKey = () => S.ymd(new Date());
+const dtTodayKey = () => S.ymd(appNow());
 const dtShown = { start: null, end: null };              // month being looked at in each panel (first of month)
 
 function dtCalendar(kind, value, min) {
@@ -79,3 +79,34 @@ for (const kind of ["start", "end"]) {
     if (b.dataset.d) dtPick(b.dataset.d, kind);
   });
 }
+
+/* ---------- update 44: sheets stop moving the page behind them; drag down from the top to close ---------- */
+function sheetDrag(sheet, close) {
+  const card = sheet.querySelector(".sheet-card");
+  let y0 = null, x0 = 0, drag = false, dy = 0;
+  sheet.addEventListener("touchstart", (e) => {
+    const t = e.touches[0]; y0 = t.clientY; x0 = t.clientX; drag = false; dy = 0;
+    if (e.target.closest(".ibox,.wheel,textarea,.dpan .cal")) y0 = null;
+  }, { passive: true });
+  sheet.addEventListener("touchmove", (e) => {
+    const t = e.touches[0];
+    if (!card.contains(e.target)) { e.preventDefault(); return; }                      // backdrop: nothing scrolls
+    if (y0 === null) return;
+    const d = t.clientY - y0;
+    if (!drag) {
+      if (d > 8 && card.scrollTop <= 0 && Math.abs(d) > Math.abs(t.clientX - x0)) { drag = true; card.style.animation = "none"; card.style.transition = "none"; }
+      else { if (d > 0 && card.scrollTop <= 0) e.preventDefault(); return; }
+    }
+    e.preventDefault(); dy = Math.max(0, d); card.style.transform = `translateY(${dy}px)`;
+  }, { passive: false });
+  const end = () => {
+    if (!drag) { y0 = null; return; }
+    drag = false; y0 = null;
+    card.style.transition = "transform .18s ease-out";
+    if (dy > 90) { card.style.transform = "translateY(100%)"; setTimeout(() => { close(); card.style.transform = ""; card.style.transition = ""; card.style.animation = ""; }, 160); }
+    else { card.style.transform = ""; setTimeout(() => { card.style.transition = ""; card.style.animation = ""; }, 200); }
+  };
+  sheet.addEventListener("touchend", end); sheet.addEventListener("touchcancel", end);
+}
+sheetDrag($("sheet"), () => closeEditor());
+sheetDrag($("tsheet"), () => closeTask());

@@ -26,11 +26,11 @@ function syncWheels() {
 }
 /** The first day the "every X" count starts from: kept while X and the unit stay the same. */
 function formAnchor() {
-  const kept = editing && editing.created <= S.ymd(new Date()) && editing.every === form.every && editing.freq === form.unit && editing.anchor;
-  return kept || form.start || S.ymd(new Date());
+  const kept = editing && editing.created <= S.ymd(appNow()) && editing.every === form.every && editing.freq === form.unit && editing.anchor;
+  return kept || form.start || S.ymd(appNow());
 }
 function everyHint() {
-  const ref = form.start && form.start > S.ymd(new Date()) ? S.parse(form.start) : new Date();
+  const ref = form.start && form.start > S.ymd(appNow()) ? S.parse(form.start) : appNow();
   const [s, e] = S.roundAt({ freq: form.unit, every: form.every, anchor: formAnchor() }, ref);
   const day = (d) => `${d.getDate()} ${MON3[d.getMonth()]}`;
   const times = form.target === 1 ? "once" : form.target === 2 ? "twice" : `${form.target} times`;
@@ -112,9 +112,13 @@ function openEditor(habit) {
   ensureItems();
   form.deadline = habit && habit.deadline ? habit.deadline : null;
   form.endOpen = !!form.deadline;
-  form.start = habit ? habit.created : S.ymd(new Date());
-  form.startLocked = !!habit && habit.created <= S.ymd(new Date());
+  form.start = habit ? habit.created : S.ymd(appNow());
+  form.startLocked = !!habit && habit.created <= S.ymd(appNow());
   form.open = null;
+  if (!habit && habitDraft && performance.now() - habitDraft.at < 60000) {
+    Object.assign(form, habitDraft.form, { open: null }); $("f-name").value = habitDraft.name;
+  }
+  habitDraft = null;
   $("f-delete").hidden = !habit;
   $("sheet").hidden = false;
   habitIcons.open(form.icon);
@@ -123,7 +127,13 @@ function openEditor(habit) {
   pushNav("hsheet", () => closeEditor());
   if (!habit) setTimeout(() => $("f-name").focus(), 50);
 }
-function closeEditor() { $("sheet").hidden = true; editing = null; dropNav("hsheet"); }
+/* A new-habit sheet that was dismissed (not saved) is remembered for one minute, in memory only. */
+let habitDraft = null;
+function closeEditor(saved) {
+  if (!editing && !saved && !$("sheet").hidden) habitDraft = { at: performance.now(), name: $("f-name").value, form: JSON.parse(JSON.stringify(form)) };
+  if (saved) habitDraft = null;
+  $("sheet").hidden = true; editing = null; dropNav("hsheet");
+}
 
 document.querySelectorAll("#f-freq button").forEach((b) => {
   b.onclick = () => {
@@ -194,7 +204,7 @@ $("f-save").onclick = () => {
   const freq = form.custom ? form.unit : form.freq;
   const notify = { on: form.notify, times: form.custom ? form.times.slice(0, 1) : form.times.slice(), items: form.custom || freq === "day" ? [] : form.items[freq].map((x) => ({ ...x })) };
   const cycle = form.custom ? { every: form.every, anchor: formAnchor() } : {};
-  const todayKey = S.ymd(new Date());
+  const todayKey = S.ymd(appNow());
   form.endOpen = !!form.deadline;
   const startKey = form.startLocked ? editing.created : (form.start && form.start > todayKey ? form.start : todayKey);
   if (form.endOpen) {
@@ -208,7 +218,7 @@ $("f-save").onclick = () => {
   } else {
     state.habits.push({ id: uid(), name, icon: form.icon, freq, target: form.target, notify, created: startKey, ...cycle, ...end });
   }
-  save(); closeEditor(); render(); Notify.sync(state.habits);
+  save(); closeEditor(true); render(); Notify.sync(state.habits);
 };
 $("f-delete").onclick = () => {
   if (!editing) return;
@@ -231,7 +241,7 @@ function firstDataDay() {
   let first = null;
   for (const h of state.habits) { const d = S.parse(h.created); if (!first || d < first) first = d; }
   for (const k of Object.keys(state.log)) { const d = S.parse(k); if (!first || d < first) first = d; }
-  return first || new Date();
+  return first || appNow();
 }
 function periodLabel(kind, s) {
   if (kind === "year") return String(s.getFullYear());
@@ -341,7 +351,7 @@ function timeChart(kind, s, e, today, habits) {
 function makePager(cfg) {
   let tab = "weeks", idx = 0;
   const el = (id) => document.getElementById(id);
-  const periods = () => S.listPeriods(KIND[tab], cfg.first(), new Date());
+  const periods = () => S.listPeriods(KIND[tab], cfg.first(), appNow());
 
   function draw(anim) {
     const slide = el(cfg.slide);
@@ -349,7 +359,7 @@ function makePager(cfg) {
     if (!list.length) { slide.innerHTML = ""; return; }
     idx = Math.max(0, Math.min(idx, list.length - 1));
     // Today is still being logged, so scores only count days up to yesterday.
-    const now = new Date(), today = S.addDays(now, -1), kind = KIND[tab], [s, e] = list[idx];
+    const now = appNow(), today = S.addDays(now, -1), kind = KIND[tab], [s, e] = list[idx];
     const rep = S.buildReport(cfg.habits(), state.log, kind, s, e, today);
 
     document.querySelectorAll(`#${cfg.tabs} button`).forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
@@ -451,7 +461,7 @@ function heatFor(key) {
 function describeDay(key) {
   const d = S.parse(key);
   const label = d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-  const nowKey = S.ymd(new Date());
+  const nowKey = S.ymd(appNow());
   if (key > nowKey) return `${label}: not yet`;
   if (key === nowKey) return `${label}: today, counted once the day is over`;
   const h = heatFor(key);
@@ -477,7 +487,7 @@ function heatRect(x, y, sz, rx, key, todayKey, nowKey, fn) {
 
 /** Month: one square per day, a row per week. */
 function heatGrid(s, e, today, todayKey, fn = heatFor) {
-  const nowKey = S.ymd(new Date()), sz = 25, g = 5;
+  const nowKey = S.ymd(appNow()), sz = 25, g = 5;
   const lead = (s.getDay() + 6) % 7, days = S.diffDays(s, e);
   const rows = Math.ceil((lead + days) / 7), W = 7 * sz + 6 * g, H = 14 + rows * sz + (rows - 1) * g;
   let svg = `<svg class="hm-svg" viewBox="0 0 ${W} ${H}" style="width:${W}px;height:${H}px" role="img" aria-label="Day by day heat map">`;
@@ -491,7 +501,7 @@ function heatGrid(s, e, today, todayKey, fn = heatFor) {
 
 /** Week: the chosen week and the seven before it, a column per week. */
 function heatWeeks(s, today, todayKey, fn = heatFor) {
-  const nowKey = S.ymd(new Date()), sz = 16, g = 4.5, lab = 14, cols = 8;
+  const nowKey = S.ymd(appNow()), sz = 16, g = 4.5, lab = 14, cols = 8;
   const W = lab + cols * sz + (cols - 1) * g, H = 7 * sz + 6 * g;
   const first = S.addDays(s, -7 * (cols - 1));
   let svg = `<svg class="hm-svg" viewBox="0 0 ${W} ${H}" style="width:${W}px;height:${H}px" role="img" aria-label="Last 8 weeks heat map">`;
@@ -500,12 +510,12 @@ function heatWeeks(s, today, todayKey, fn = heatFor) {
     const key = S.ymd(S.addDays(first, c * 7 + r));
     svg += heatRect(lab + c * (sz + g), r * (sz + g), sz, 4.5, key, todayKey, nowKey, fn);
   }
-  return svg + `</svg><div class="mon" style="width:${W}px;margin:3px auto 0;padding-left:${lab}px"><span>8 weeks ago</span><span>${S.ymd(s) >= S.ymd(S.weekRange(new Date())[0]) ? "this week" : "that week"}</span></div>`;
+  return svg + `</svg><div class="mon" style="width:${W}px;margin:3px auto 0;padding-left:${lab}px"><span>8 weeks ago</span><span>${S.ymd(s) >= S.ymd(S.weekRange(appNow())[0]) ? "this week" : "that week"}</span></div>`;
 }
 
 /** Year: 53 thin columns. */
 function heatYear(s, today, todayKey, fn = heatFor) {
-  const nowKey = S.ymd(new Date());
+  const nowKey = S.ymd(appNow());
   const y = s.getFullYear(), jan1 = new Date(y, 0, 1);
   const lead = (jan1.getDay() + 6) % 7, total = S.isLeap(y) ? 366 : 365;
   const cols = Math.ceil((lead + total) / 7), g = 1.3, W = 316, sz = (W - (cols - 1) * g) / cols, H = 7 * sz + 6 * g;
@@ -624,7 +634,7 @@ async function exportPeriod(kind, s, e) {
   if (!state.habits.length) { toast("Add a habit first"); return; }
   try {
     toast("Building spreadsheet…");
-    await Report.exportOne(kind, s, e, Report.habitsFor(state.habits, state.archive, s, e), state.log, new Date());
+    await Report.exportOne(kind, s, e, Report.habitsFor(state.habits, state.archive, s, e), state.log, appNow());
     toast("Report ready");
   } catch (err) { console.error(err); toast("Export failed"); }
 }
@@ -633,7 +643,7 @@ $("btn-export-all").onclick = async () => {
   if (!state.habits.length) { toast("Add a habit first"); return; }
   try {
     toast("Building workbook…");
-    await Report.exportAll(state.habits, state.log, new Date(), firstDataDay(), state.archive);
+    await Report.exportAll(state.habits, state.log, appNow(), firstDataDay(), state.archive);
     toast("Report ready");
   } catch (err) { console.error(err); toast("Export failed"); }
 };
@@ -671,7 +681,7 @@ const detail = makePager({
 function reminderCard(h) {
   const rows = [];
   if (h.deadline) {
-    const left = daysLeft(h, new Date());
+    const left = daysLeft(h, appNow());
     rows.push(`<div class="remrow"><span class="rl">Ends</span><div class="remchips"><span class="rc end">${esc(S.parse(h.deadline).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }))}  ·  ${leftText(left)}</span></div></div>`);
   }
   let chips;
@@ -723,7 +733,7 @@ function textToBase64(text) {
   return btoa(bin);
 }
 async function eject() {
-  const name = `Athena backup ${S.ymd(new Date())}.json`;
+  const name = `Athena backup ${S.ymd(appNow())}.json`;
   const json = backupJson();
   if (Native.isNative()) {
     // Android: write the file, then open the share sheet so it can be saved outside the app (Files, Drive...)
@@ -751,7 +761,7 @@ function parseBackup(text) {
     .map((h) => {
       const times = h.notify && Array.isArray(h.notify.times) ? h.notify.times.filter((t) => /^\d{1,2}:\d{2}$/.test(t)).slice(0, 6) : [];
       const every = Math.round(Number(h.every));
-      const cyc = every > 1 ? { every: Math.min(every, EVERY_MAX[h.freq]), anchor: DATE_RE.test(h.anchor) ? h.anchor : (DATE_RE.test(h.created) ? h.created : S.ymd(new Date())) } : null;
+      const cyc = every > 1 ? { every: Math.min(every, EVERY_MAX[h.freq]), anchor: DATE_RE.test(h.anchor) ? h.anchor : (DATE_RE.test(h.created) ? h.created : S.ymd(appNow())) } : null;
       return {
         id: h.id,
         name: h.name.trim().slice(0, 30),
@@ -759,8 +769,8 @@ function parseBackup(text) {
         freq: h.freq,
         target: clamp(Math.round(Number(h.target)) || 1, cyc ? 1 : LIMITS[h.freq][0], cyc ? CYCLE_MAX_TARGET : LIMITS[h.freq][1]),
         ...(cyc || {}),
-        created: DATE_RE.test(h.created) ? h.created : S.ymd(new Date()),
-        ...(DATE_RE.test(h.deadline) ? { deadline: h.deadline, dlStart: DATE_RE.test(h.dlStart) ? h.dlStart : (DATE_RE.test(h.created) ? h.created : S.ymd(new Date())) } : {}),
+        created: DATE_RE.test(h.created) ? h.created : S.ymd(appNow()),
+        ...(DATE_RE.test(h.deadline) ? { deadline: h.deadline, dlStart: DATE_RE.test(h.dlStart) ? h.dlStart : (DATE_RE.test(h.created) ? h.created : S.ymd(appNow())) } : {}),
         notify: (() => {
           const timed = !!cyc || h.freq === "day";
           const items = timed ? [] : Notify.cleanItems(h.notify && h.notify.items, h.freq);
